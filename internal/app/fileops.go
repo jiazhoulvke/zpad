@@ -131,6 +131,7 @@ func (a *App) finishRename(old, newPath string) {
 	// this the tree stays rooted at the old name, which is gone.
 	if a.root != "" && pathWithin(a.root, old) {
 		a.root = rebasePath(a.root, old, newPath)
+		a.configureLSPManager()
 		a.tree = files.New(a.root, a.Settings.ShowHidden)
 		a.treeGeneration++
 	}

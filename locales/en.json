@@ -719,5 +719,6 @@
   "lspStatusError": "error",
   "lspStatusDisabled": "Language servers are disabled in Settings.",
   "lspStatusNone": "No language servers configured.",
-  "lspStatusReconnect": "Reconnect"
+  "lspStatusReconnect": "Reconnect",
+  "lspStatusNoWorkspace": "Open a workspace to start language servers."
 }

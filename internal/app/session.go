@@ -75,6 +75,7 @@ func (a *App) restoreSession(st session.State) {
 	if st.Root != "" {
 		if info, err := os.Stat(st.Root); err == nil && info.IsDir() {
 			a.root = st.Root
+			a.configureLSPManager()
 			a.tree = files.New(st.Root, a.Settings.ShowHidden)
 			a.treeGeneration++
 		}

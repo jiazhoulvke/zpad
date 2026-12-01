@@ -55,6 +55,12 @@ func (a *App) lspFor(tab *Tab) (*lsp.Client, string, bool) {
 	if a.lspMgr == nil || !a.lspMgr.Enabled() {
 		return nil, "", false
 	}
+	// A language server works on a workspace: its index and caches live
+	// there. Without a workspace, cmd.Dir would default to ZPad's own
+	// directory (the exe folder), which is wrong for every server.
+	if a.root == "" {
+		return nil, "", false
+	}
 	lang := a.languageID(doc.Language.Name)
 	if lang == "" {
 		return nil, "", false
@@ -477,6 +483,10 @@ func (a *App) lspStatusButton(c *ui.Context, t *ui.Theme) {
 	ui.PopoverMenuButton(c, label, func(m *ui.Menu) {
 		if !a.lspMgr.Enabled() {
 			m.Item(locales.LspStatusDisabled()).Disabled(true)
+			return
+		}
+		if a.root == "" {
+			m.Item(locales.LspStatusNoWorkspace()).Disabled(true)
 			return
 		}
 		for _, s := range statuses {

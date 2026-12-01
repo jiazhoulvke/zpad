@@ -248,3 +248,10 @@ func (m *Manager) Statuses() []ServerStatus {
 	sort.Slice(out, func(i, j int) bool { return out[i].Language < out[j].Language })
 	return out
 }
+
+// Root returns the workspace root the manager starts servers in.
+func (m *Manager) Root() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.root
+}

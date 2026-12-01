@@ -488,5 +488,6 @@
   "lspStatusError": "错误",
   "lspStatusDisabled": "语言服务器未在设置中启用。",
   "lspStatusNone": "尚未配置语言服务器。",
-  "lspStatusReconnect": "重新连接"
+  "lspStatusReconnect": "重新连接",
+  "lspStatusNoWorkspace": "请打开一个工作区以启动语言服务器。"
 }

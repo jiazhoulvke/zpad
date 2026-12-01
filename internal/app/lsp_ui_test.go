@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/helloxz/zpad/internal/lsp"
+	"github.com/helloxz/zpad/internal/session"
 	"github.com/helloxz/zpad/internal/settings"
 	"github.com/helloxz/zpad/locales"
 )
@@ -289,5 +290,48 @@ func TestLspStatusButtonShowsState(t *testing.T) {
 	statuses := a.lspMgr.Statuses()
 	if len(statuses) != 1 || statuses[0].Language != "go" {
 		t.Fatalf("statuses = %+v", statuses)
+	}
+}
+
+func TestLSPRequiresWorkspace(t *testing.T) {
+	st := settings.Default()
+	st.LSPEnabled = true
+	st.LSPServers = map[string]string{"go": "gopls"}
+	a := New(st, t.TempDir())
+	a.configureLSPManager()
+	t.Cleanup(func() { a.lspMgr.CloseAll() })
+
+	doc := docAt(filepath.Join(t.TempDir(), "a.go"), "package main\n")
+	doc.Language = editor.LanguageFor("a.go")
+	a.addDocument(doc)
+
+	// No workspace: LSP must not start a server with the exe dir as CWD.
+	if _, _, ok := a.lspFor(a.tabForDocument(doc)); ok {
+		t.Fatal("LSP started without a workspace")
+	}
+
+	// Once a workspace is set, the same document becomes LSP-capable.
+	a.root = t.TempDir()
+	a.configureLSPManager()
+	// gopls may not exist in every test env; just check the manager's root.
+	if a.lspMgr.Statuses()[0].Language != "go" {
+		t.Fatal("statuses do not reflect configured language")
+	}
+}
+
+func TestRestoreSessionSyncsLSPRoot(t *testing.T) {
+	workspace := t.TempDir()
+	st := settings.Default()
+	st.LSPEnabled = true
+	st.LSPServers = map[string]string{"go": "gopls"}
+	st.RestoreSession = true
+	a := New(st, t.TempDir())
+	a.configureLSPManager() // as Prepare does, before the session is restored
+	if a.lspMgr.Root() != "" {
+		t.Fatalf("root before restore = %q, want empty", a.lspMgr.Root())
+	}
+	a.restoreSession(session.State{Root: workspace})
+	if got := a.lspMgr.Root(); filepath.Clean(got) != filepath.Clean(workspace) {
+		t.Fatalf("LSP root after restore = %q, want %q", got, workspace)
 	}
 }

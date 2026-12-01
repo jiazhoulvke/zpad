@@ -4063,3 +4063,13 @@ func LspStatusReconnect() string { return In(i18n.Locale()).LspStatusReconnect()
 func (msgs Messages) LspStatusReconnect() string {
 	return Catalog.Format(msgs.locale, "lspStatusReconnect", nil)
 }
+
+// LspStatusNoWorkspace says "Open a workspace to start language servers."
+// in the language the app shows.
+func LspStatusNoWorkspace() string { return In(i18n.Locale()).LspStatusNoWorkspace() }
+
+// LspStatusNoWorkspace says "Open a workspace to start language servers."
+// in the language of msgs.
+func (msgs Messages) LspStatusNoWorkspace() string {
+	return Catalog.Format(msgs.locale, "lspStatusNoWorkspace", nil)
+}

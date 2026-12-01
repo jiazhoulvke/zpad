@@ -280,6 +280,11 @@ type App struct {
 	searchRanFor     string
 	searchRanOptions searchOptions
 
+	// pendingReveal holds places to land (search hits, definitions,
+	// navigation steps) in files whose read is still on its way. It is the
+	// main thread's alone; the background reader never touches it.
+	pendingReveal map[string][]revealRequest
+
 	// The user's code snippets: the store read when the panel opens, the
 	// panel's query, the rows it lists, the choice among them, and the
 	// group on view, -1 for all of them. snippetCounts is how many rows
@@ -359,6 +364,7 @@ func New(s settings.Settings, settingsDir string) *App {
 		lineHeight:    float64(s.LineHeight),
 		loadingPaths:  map[string]bool{},
 		pinPending:    map[string]bool{},
+		pendingReveal: map[string][]revealRequest{},
 		checkUpdates:  updater.CheckForUpdates,
 	}
 	a.normalizeShortcuts()
@@ -636,21 +642,23 @@ func (a *App) addDocument(doc *Document) {
 
 // addDocumentAt adds doc to a pane, -1 for the active one, sharing the
 // document already open elsewhere.
-func (a *App) addDocumentAt(paneIdx int, doc *Document) {
-	a.addDocumentAtMode(paneIdx, doc, false)
+func (a *App) addDocumentAt(paneIdx int, doc *Document) *Tab {
+	return a.addDocumentAtMode(paneIdx, doc, false)
 }
 
 // addPreviewDocumentAt adds doc as a preview tab when preview tabs are on,
 // and as an ordinary one otherwise.
-func (a *App) addPreviewDocumentAt(paneIdx int, doc *Document) {
-	a.addDocumentAtMode(paneIdx, doc, true)
+func (a *App) addPreviewDocumentAt(paneIdx int, doc *Document) *Tab {
+	return a.addDocumentAtMode(paneIdx, doc, true)
 }
 
 // addDocumentAtMode adds doc to a pane, -1 for the active one, sharing the
 // document already open elsewhere. A preview tab replaces the pane's one
 // preview tab, so browsing files leaves no stack of tabs behind; doc goes
-// in at its place, without the pane emptying and its split collapsing.
-func (a *App) addDocumentAtMode(paneIdx int, doc *Document, preview bool) {
+// in at its place, without the pane emptying and its split collapsing. It
+// returns the tab that now shows doc, which callers use to land a pending
+// reveal (a search hit, a definition) on the right tab.
+func (a *App) addDocumentAtMode(paneIdx int, doc *Document, preview bool) *Tab {
 	a.errMsg = ""
 	if doc.Path != "" {
 		if existing := a.findDocument(doc.Path); existing != nil {
@@ -677,7 +685,7 @@ func (a *App) addDocumentAtMode(paneIdx int, doc *Document, preview bool) {
 			a.activePane = paneIdx
 			a.focusEditor = true
 			a.updateTitle()
-			return
+			return tab
 		}
 	}
 	if !preview {
@@ -685,22 +693,24 @@ func (a *App) addDocumentAtMode(paneIdx int, doc *Document, preview bool) {
 	}
 	if preview {
 		if i := p.previewTab(); i >= 0 && !p.tabs[i].doc.Buffer.Modified() {
-			a.replacePreviewTab(p, i, doc)
+			tab := a.replacePreviewTab(p, i, doc)
 			p.active = i
 			a.activePane = paneIdx
 			a.revealPane, a.revealDoc = paneIdx, doc.ID
 			a.focusEditor = true
 			a.updateTitle()
-			return
+			return tab
 		}
 	}
 	st := a.newEditorState(doc)
-	p.tabs = append(p.tabs, &Tab{doc: doc, state: st, temporary: preview})
+	tab := &Tab{doc: doc, state: st, temporary: preview}
+	p.tabs = append(p.tabs, tab)
 	p.active = len(p.tabs) - 1
 	a.activePane = paneIdx
 	a.revealPane, a.revealDoc = paneIdx, doc.ID
 	a.focusEditor = true
 	a.updateTitle()
+	return tab
 }
 
 // previewTab returns the index of p's preview tab, or -1 when it has none:
@@ -717,14 +727,16 @@ func (p *Pane) previewTab() int {
 // replacePreviewTab turns p's tab at i into doc's preview tab, in place, so
 // that the pane never empties and a split it holds does not collapse. The
 // document it showed is forgotten as a closed one is.
-func (a *App) replacePreviewTab(p *Pane, i int, doc *Document) {
+func (a *App) replacePreviewTab(p *Pane, i int, doc *Document) *Tab {
 	old := p.tabs[i]
-	p.tabs[i] = &Tab{
+	tab := &Tab{
 		doc:       doc,
 		state:     a.newEditorState(doc),
 		temporary: true,
 	}
+	p.tabs[i] = tab
 	a.forgetClosedDocument(old.doc)
+	return tab
 }
 
 // pinDocument makes every tab showing doc permanent, so that a file opened

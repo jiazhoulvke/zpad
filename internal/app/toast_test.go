@@ -14,7 +14,7 @@ import (
 // leaves nothing in the status bar to sit there.
 func TestOpenFailureToastExpires(t *testing.T) {
 	a := New(settings.Default(), t.TempDir())
-	a.reportOpenFailures([]openFailure{{"photo.png", locales.BinaryFile()}})
+	a.reportOpenFailures([]openFailure{{name: "photo.png", reason: locales.BinaryFile()}})
 
 	tt := ui.NewTester(a.View, 1200, 800)
 	title := locales.OpenFailed("photo.png")
@@ -43,9 +43,9 @@ func TestOpenFailureToastExpires(t *testing.T) {
 func TestOpenFailuresOfABatchShareOneToast(t *testing.T) {
 	a := New(settings.Default(), t.TempDir())
 	a.reportOpenFailures([]openFailure{
-		{"a.png", locales.BinaryFile()},
-		{"b.png", locales.BinaryFile()},
-		{"c.txt", locales.UnknownEncoding()},
+		{name: "a.png", reason: locales.BinaryFile()},
+		{name: "b.png", reason: locales.BinaryFile()},
+		{name: "c.txt", reason: locales.UnknownEncoding()},
 	})
 
 	if len(a.pendingToasts) != 1 {

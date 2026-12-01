@@ -204,6 +204,7 @@ func (a *App) openPaths(paths []string, paneIdx int, preview bool) {
 
 // openFailure is a file a batch could not open, and why.
 type openFailure struct {
+	path   string // absolute, for dropping a pending reveal
 	name   string
 	reason string
 }
@@ -216,6 +217,11 @@ func (a *App) reportOpenFailures(failures []openFailure) {
 		return
 	}
 	a.onUI(func() {
+		// A failed open never lands a pending reveal. Clean it here, on
+		// the main thread: the background reader must not touch the map.
+		for _, f := range failures {
+			a.dropReveal(f.path)
+		}
 		if len(failures) == 1 {
 			f := failures[0]
 			a.SetErrorToast(locales.OpenFailed(f.name), f.reason)
@@ -254,7 +260,7 @@ func (a *App) loadPaths(paths []string, paneIdx int, preview bool) {
 			info, err := os.Stat(path)
 			if err != nil {
 				a.endLoading(path)
-				failures = append(failures, openFailure{filepath.Base(path), err.Error()})
+				failures = append(failures, openFailure{path: path, name: filepath.Base(path), reason: err.Error()})
 				continue
 			}
 			if info.IsDir() {
@@ -276,13 +282,14 @@ func (a *App) loadPaths(paths []string, paneIdx int, preview bool) {
 			info, err := sniffOpenable(path)
 			if err != nil {
 				a.endLoading(path)
-				failures = append(failures, openFailure{filepath.Base(path), err.Error()})
+				failures = append(failures, openFailure{path: path, name: filepath.Base(path), reason: err.Error()})
 				continue
 			}
 			asked := false
 			if info.Size() > maxBytes {
 				if !a.confirmLargeFile(path, maxMB) {
 					a.endLoading(path)
+					a.onUI(func() { a.dropReveal(path) })
 					continue
 				}
 				asked = true
@@ -290,7 +297,7 @@ func (a *App) loadPaths(paths []string, paneIdx int, preview bool) {
 			doc, err := loadDocument(path, maxMB)
 			if err != nil {
 				a.endLoading(path)
-				failures = append(failures, openFailure{filepath.Base(path), err.Error()})
+				failures = append(failures, openFailure{path: path, name: filepath.Base(path), reason: err.Error()})
 				continue
 			}
 			log.Printf("open %s %s %d lines ro=%t %s", filepath.Base(path),
@@ -299,12 +306,16 @@ func (a *App) loadPaths(paths []string, paneIdx int, preview bool) {
 			if doc.ReadOnly && !asked {
 				if !a.confirmLargeFile(path, maxMB) {
 					a.endLoading(path)
+					a.onUI(func() { a.dropReveal(path) })
 					continue
 				}
 			}
 			a.onUI(func() {
+				// A reveal must land on this tab before endLoading clears the
+				// request: endLoading is the failure exit's home too.
+				tab := a.addDocumentAtMode(paneIdx, doc, preview)
+				a.flushReveal(path, tab)
 				a.endLoading(path)
-				a.addDocumentAtMode(paneIdx, doc, preview)
 			})
 		}
 		a.reportOpenFailures(failures)

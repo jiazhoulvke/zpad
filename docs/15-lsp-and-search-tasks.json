@@ -1,0 +1,957 @@
+{
+  "meta": {
+    "title": "ZPad LSP、导航历史与工作区搜索 — 任务清单",
+    "plan": "docs/15-lsp-and-search-plan.md (v5)",
+    "reviews": [
+      "docs/15-lsp-and-search-review.md",
+      "docs/15-lsp-and-search-review2.md",
+      "docs/15-lsp-and-search-review3.md",
+      "docs/15-lsp-and-search-review4.md"
+    ],
+    "generated": "2026-12-01",
+    "branchPolicy": "从 main 新建功能分支；禁止直接提交 main；完成后 merge 回 main",
+    "statusValues": [
+      "pending",
+      "in_progress",
+      "completed",
+      "blocked",
+      "cancelled"
+    ],
+    "priorityValues": [
+      "P0",
+      "P1"
+    ],
+    "notes": "dependency 数组中的元素必须在当前任务开始前完成。任务按 M1→M6 顺序。可并行起点：M1 链（M1-01起）、M2-spike 链（M2-SPIKE-01起）、M1-08/walk.go、M2-07/settings 四条链相互独立，可多人并行。"
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "title": "工作区搜索 + 统一跳转原语",
+      "status": "pending"
+    },
+    {
+      "id": "M2",
+      "title": "LSP 客户端核心（纯逻辑包）",
+      "status": "pending"
+    },
+    {
+      "id": "M3",
+      "title": "编辑器接线与诊断/补全/悬浮/定义",
+      "status": "pending"
+    },
+    {
+      "id": "M4",
+      "title": "引用 / Callers / 实现列表",
+      "status": "pending"
+    },
+    {
+      "id": "M5",
+      "title": "导航历史（VS Code 默认键）",
+      "status": "pending"
+    },
+    {
+      "id": "M6",
+      "title": "文档、发布与验收",
+      "status": "pending"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "M1-01",
+      "milestone": "M1",
+      "title": "改 addDocumentAtMode 返回 *Tab 并核对 4 个调用点",
+      "description": "将 app.go:653 的 addDocumentAtMode 三条返回分支（已打开 / preview 替换 / 新建）都返回最终 *Tab；actions.go:191/307 使用返回值，app.go:640/646（addDocument 内部）忽略返回值。N1/N16。",
+      "files": [
+        "internal/app/app.go",
+        "internal/app/actions.go"
+      ],
+      "dependencies": [],
+      "acceptance": [
+        "三条分支均返回正确 Tab",
+        "preview 替换返回新 Tab 而非旧文档",
+        "go build ./... 通过"
+      ],
+      "priority": "P0",
+      "status": "completed",
+      "reviewNote": "N1/N16 — 成功路径 flushReveal 依赖此返回值"
+    },
+    {
+      "id": "M1-02",
+      "milestone": "M1",
+      "title": "新增 pendingReveal 结构与 revealLocation 原语",
+      "description": "在 App 上新增 pendingReveal map[string][]revealRequest（仅主线程访问）与 revealRequest 结构（path/line/col/selLen/version/used）。实现 revealLocation(req)：findDocument 命中则 Select/GoTo + focusEditor；否则登记并 openInPane。",
+      "files": [
+        "internal/app/app.go",
+        "internal/app/navigation.go（或新建 reveal.go）"
+      ],
+      "dependencies": [
+        "M1-01"
+      ],
+      "acceptance": [
+        "revealLocation 两条分支正确",
+        "未打开文件走 openInPane",
+        "同文件多位置 FIFO 排队"
+      ],
+      "priority": "P0",
+      "status": "completed",
+      "reviewNote": "全局基础 B / N9"
+    },
+    {
+      "id": "M1-03",
+      "milestone": "M1",
+      "title": "成功路径调换 endLoading 顺序并接入 flushReveal",
+      "description": "loadPaths 的 onUI 回调（actions.go:305）改为：tab := addDocumentAtMode(paneIdx, doc, false); flushReveal(path, tab); endLoading(path)。reveal 跳转固定普通标签（preview=false）。N11。",
+      "files": [
+        "internal/app/actions.go"
+      ],
+      "dependencies": [
+        "M1-01",
+        "M1-02"
+      ],
+      "acceptance": [
+        "成功路径先 add+flush 再 endLoading",
+        "flushReveal 用返回的 Tab 定位",
+        "跳转标签不被下一次单击替换"
+      ],
+      "priority": "P0",
+      "status": "completed",
+      "reviewNote": "N11 — 原顺序会先删请求导致定位丢失"
+    },
+    {
+      "id": "M1-04",
+      "milestone": "M1",
+      "title": "失败清理移入主线程 reportOpenFailures",
+      "description": "不把 dropReveal 挂进 endLoading（它在 read() goroutine 有 4 处直接调用，actions.go:278/285/292/301）。改为在 loadPaths 失败分支的主线程出口 reportOpenFailures 中清理 pendingReveal。dropReveal 对 used==true 幂等。N10。",
+      "files": [
+        "internal/app/actions.go"
+      ],
+      "dependencies": [
+        "M1-02"
+      ],
+      "acceptance": [
+        "主线程外无 pendingReveal 访问",
+        "4 处失败分支均清理",
+        "go test -race ./internal/app 通过"
+      ],
+      "priority": "P0",
+      "status": "completed",
+      "reviewNote": "N10 — 数据竞争"
+    },
+    {
+      "id": "M1-05",
+      "milestone": "M1",
+      "title": "beginLoading 去重跳过时的 pendingReveal 处理",
+      "description": "登记 pendingReveal 前检查 loadingPaths[path]：已在处理中则只登记、不重复 openInPane；若没有进行中的流程则报错并清理。",
+      "files": [
+        "internal/app/actions.go"
+      ],
+      "dependencies": [
+        "M1-02"
+      ],
+      "acceptance": [
+        "重复打开不重复请求",
+        "无悬挂请求"
+      ],
+      "priority": "P1",
+      "status": "completed"
+    },
+    {
+      "id": "M1-06",
+      "milestone": "M1",
+      "title": "ui.Tester + -race 验证 revealLocation 四种场景",
+      "description": "单独测试锁定：已打开文档 / 未打开异步打开 / preview 替换 / 打开失败取消。验证固定普通标签、同文件多位置 FIFO、pendingReveal 无悬挂。",
+      "files": [
+        "internal/app/reveal_test.go（新增）"
+      ],
+      "dependencies": [
+        "M1-03",
+        "M1-04",
+        "M1-05"
+      ],
+      "acceptance": [
+        "四种场景测试通过",
+        "-race 无警告",
+        "M1-01~05 行为锁定"
+      ],
+      "priority": "P0",
+      "status": "completed"
+    },
+    {
+      "id": "M1-07",
+      "milestone": "M1",
+      "title": "扩展 searchInput/searchHit/searchRow 携带 path 与 doc",
+      "description": "searchRow 新增统一 key()（search_ui.go:231-233 列表 key 同步改路径版，不为空不重复）；searchHit 支持 path + 可选 doc。",
+      "files": [
+        "internal/app/search.go",
+        "internal/app/search_ui.go"
+      ],
+      "dependencies": [
+        "M1-06"
+      ],
+      "acceptance": [
+        "结果结构支持路径",
+        "列表 key 唯一且非空"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M1-08",
+      "milestone": "M1",
+      "title": "新建 internal/files/walk.go 提供 WalkTextFiles",
+      "description": "签名 func WalkTextFiles(root string, cancel <-chan struct{}, fn func(path string) bool) error。承载遍历、跳过规则与 .gitignore 解析；Tree.shouldSkip 复用同一常量/函数；cancel 从 searchGen 传导；文件总数上限 10,000。N8/N15。",
+      "files": [
+        "internal/files/walk.go（新增）",
+        "internal/files/tree.go"
+      ],
+      "dependencies": [],
+      "acceptance": [
+        "WalkTextFiles 可取消",
+        "跳过规则与 Tree 共用",
+        "文件上限生效"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M1-09",
+      "milestone": "M1",
+      "title": "实现 .gitignore 简化解析",
+      "description": "只解析根及文件所在目录链上的 .gitignore；支持空行、#、相对目录 / 前缀、/ 后缀目录、简单 * / ?（不跨 /）、! 否定、** 作任意层级前缀；不处理字符类、转义、全局 excludes、符号链接。",
+      "files": [
+        "internal/files/walk.go"
+      ],
+      "dependencies": [
+        "M1-08"
+      ],
+      "acceptance": [
+        "! 否定生效",
+        "目录链解析正确",
+        "不支持的语法安全忽略"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M1-10",
+      "milestone": "M1",
+      "title": "工作区扫描去重：已打开文档优先用 Buffer 快照",
+      "description": "扫描前构造 openPaths map[string]*Document（按 doc.Path，Windows EqualFold）。遍历命中已打开文档时用其 Buffer 快照（保留未保存内容），跳过磁盘读取；未打开才读磁盘。全局基础 A。",
+      "files": [
+        "internal/app/search.go"
+      ],
+      "dependencies": [
+        "M1-07",
+        "M1-08"
+      ],
+      "acceptance": [
+        "已打开文档不重复出现",
+        "未保存内容被搜到",
+        "Windows 路径大小写不敏感比较"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M1-11",
+      "milestone": "M1",
+      "title": "磁盘文件读取：跳过/编码/大小守卫",
+      "description": "os.Stat().Size() > 20MB 跳过；isBinary（document.go:492，前 8KB NUL）判二进制；encoding.DetectAndDecodeOwned（document.go:332）解码；不复用 sniffOpenable。",
+      "files": [
+        "internal/app/search.go"
+      ],
+      "dependencies": [
+        "M1-08",
+        "M1-10"
+      ],
+      "acceptance": [
+        "UTF-16/GB18030 正确解码",
+        "二进制与大文件被跳过"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M1-12",
+      "milestone": "M1",
+      "title": "扫描接入 searchGen/cancel 与上限",
+      "description": "磁盘扫描在 goroutine 执行，受 searchGen/cancel/searchMaxPerFile/searchMaxTotal 约束；通过 a.onUI 回主线程；cancel 传导进 WalkTextFiles。",
+      "files": [
+        "internal/app/search.go"
+      ],
+      "dependencies": [
+        "M1-07",
+        "M1-08",
+        "M1-11"
+      ],
+      "acceptance": [
+        "切换查询时旧扫描停止",
+        "上限截断生效",
+        "结果回主线程"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M1-13",
+      "milestone": "M1",
+      "title": "面板文案随工作区状态变化并进 catalog",
+      "description": "面板 placeholder/标题：「在工作区中搜索」/「在打开的文件中搜索」；进 locales/en.json + zh-Hans.json，运行 go tool mygo generate。",
+      "files": [
+        "internal/app/search_ui.go",
+        "locales/en.json",
+        "locales/zh-Hans.json",
+        "locales/catalog_gen.go"
+      ],
+      "dependencies": [
+        "M1-07"
+      ],
+      "acceptance": [
+        "无工作区回退旧文案",
+        "两份 catalog 已 generate"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M1-14",
+      "milestone": "M1",
+      "title": "工作区搜索纯逻辑单测",
+      "description": "覆盖递归跳过、.gitignore（含 !）、编码解码（UTF-16/GB18030）、二进制与大文件排除、截断、正则、去重（已打开优先）、cancel 传播与文件上限。",
+      "files": [
+        "internal/app/search_test.go",
+        "internal/files/walk_test.go"
+      ],
+      "dependencies": [
+        "M1-09",
+        "M1-10",
+        "M1-11",
+        "M1-12"
+      ],
+      "acceptance": [
+        "全部单测通过"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M1-15",
+      "milestone": "M1",
+      "title": "ui.Tester 验证工作区搜索端到端",
+      "description": "打开工作区 → Ctrl+Shift+F → 搜到未打开文件 → 回车 → loadPaths 完成后定位到正确行；回归未保存内容优先、无工作区不变、取消时 pendingReveal 清理（-race）。",
+      "files": [
+        "internal/app/search_ui_test.go"
+      ],
+      "dependencies": [
+        "M1-06",
+        "M1-12",
+        "M1-13",
+        "M1-14"
+      ],
+      "acceptance": [
+        "端到端测试通过",
+        "-race 无警告"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-SPIKE-01",
+      "milestone": "M2",
+      "title": "spike: go get jsonrpc2 + go mod tidy 确认依赖树",
+      "description": "确认 gorilla/websocket v1.5.3 传递依赖可接受；不通过则启用手写帧退路（对外接口不变）。N6/N13。",
+      "files": [
+        "go.mod",
+        "go.sum"
+      ],
+      "dependencies": [],
+      "acceptance": [
+        "依赖树无意外",
+        "记录 websocket 依赖到决策文档"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M2-SPIKE-02",
+      "milestone": "M2",
+      "title": "spike: NewBufferedStream + NewConn + AsyncHandler 收发",
+      "description": "用 os.Pipe() 验证 VSCodeObjectCodec 的 Content-Length 帧读写；验证 AsyncHandler 包装下 handler 内开 goroutine 回 Call 不死锁。N18。",
+      "files": [
+        "internal/lsp/spike_test.go（临时）"
+      ],
+      "dependencies": [
+        "M2-SPIKE-01"
+      ],
+      "acceptance": [
+        "帧收发正确",
+        "AsyncHandler 无死锁"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-SPIKE-03",
+      "milestone": "M2",
+      "title": "spike: 用本机 gopls 真实跑一次 initialize 收发",
+      "description": "非仅 mock：启动 /d/go/bin/gopls，发送 initialize，确认 Content-Length 解析；确认 gopls 主动发 configuration/registerCapability 时连接不死锁。N17。（spike 用临时 URI 拼接，不复用 M2-02 正式实现，以免被其阻塞）",
+      "files": [
+        "internal/lsp/spike_test.go（临时）"
+      ],
+      "dependencies": [
+        "M2-SPIKE-02"
+      ],
+      "acceptance": [
+        "真实 initialize 成功",
+        "主动请求不死锁",
+        "Content-Type 头被忽略不影响解析"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-01",
+      "milestone": "M2",
+      "title": "实现 internal/lsp/client.go 进程与连接管理",
+      "description": "stdio 进程管理（exec.Command(name, args...)，不 sh -c）、initialize/initialized/shutdown/exit、请求 ID 分发、通知处理、超时取消；NewConn 用 jsonrpc2.AsyncHandler；handler 内需回 Call 时开 goroutine。全局基础 E/G。",
+      "files": [
+        "internal/lsp/client.go（新增）"
+      ],
+      "dependencies": [
+        "M2-SPIKE-03"
+      ],
+      "acceptance": [
+        "握手/关闭流程正确",
+        "AsyncHandler 包装",
+        "失败按 lastErrorKey 去重/静默"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-02",
+      "milestone": "M2",
+      "title": "实现 internal/lsp/protocol.go URI 与偏移转换",
+      "description": "路径 ↔ file://（Windows 盘符与空格转义）、UTF-16 ↔ UTF-8 偏移/行列转换（中文/emoji/CRLF）、精简自定义消息结构（不引入 go-lsp，未知字段用 json.RawMessage）。N20。",
+      "files": [
+        "internal/lsp/protocol.go（新增）"
+      ],
+      "dependencies": [
+        "M2-SPIKE-01"
+      ],
+      "acceptance": [
+        "URI 往返正确",
+        "UTF-16 偏移转换正确（含中文/emoji/CRLF）"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-03",
+      "milestone": "M2",
+      "title": "实现 internal/lsp/server.go 配置与失败状态",
+      "description": "按语言 id 查 lspServers（本次 \"go\": \"gopls\" 验证），默认不启用；多语言通用结构；失败状态与重新连接（E/N5）；start/stop/restart。",
+      "files": [
+        "internal/lsp/server.go（新增）"
+      ],
+      "dependencies": [
+        "M2-01"
+      ],
+      "acceptance": [
+        "默认不启用",
+        "按配置启动",
+        "失败状态可见"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-04",
+      "milestone": "M2",
+      "title": "实现 internal/lsp/documents.go 文档同步",
+      "description": "didOpen/didChange/didClose/didSave；key 用 doc.Path（A）；syncedVersion 只在版本变化时发 didChange；goroutine 读 Buffer.Snapshot()；renameDocument(oldPath,newPath) 发 didClose(old)+didOpen(new)。N4。",
+      "files": [
+        "internal/lsp/documents.go（新增）"
+      ],
+      "dependencies": [
+        "M2-01",
+        "M2-02"
+      ],
+      "acceptance": [
+        "版本变化才发 didChange",
+        "另存为后 URI 更新",
+        "快照读取不阻塞 UI"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-05",
+      "milestone": "M2",
+      "title": "实现 internal/lsp/features.go 请求封装",
+      "description": "completion/hover/definition/references/callHierarchy/incomingCalls/implementation；结果转 MyGo 类型并保留来源 version 与 URI；每个请求用 context.WithCancel + DispatchCall/Waiter.Wait(ctx)（N19/N21）。",
+      "files": [
+        "internal/lsp/features.go（新增）"
+      ],
+      "dependencies": [
+        "M2-02",
+        "M2-04"
+      ],
+      "acceptance": [
+        "各请求返回精简结构",
+        "ctx 取消生效",
+        "结果带 version/URI"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-06",
+      "milestone": "M2",
+      "title": "实现 internal/lsp/diagnostics.go 诊断缓存",
+      "description": "按 URI + 版本缓存 publishDiagnostics；供 M3 推送；优先用通知自带 version，缺失才用 syncedVersion。N7。",
+      "files": [
+        "internal/lsp/diagnostics.go（新增）"
+      ],
+      "dependencies": [
+        "M2-01",
+        "M2-02"
+      ],
+      "acceptance": [
+        "按 URI+版本缓存",
+        "version 缺失时回退 syncedVersion"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-07",
+      "milestone": "M2",
+      "title": "settings 新增 lspEnabled/lspServers 与 normalize 兜底",
+      "description": "Settings 新增字段；Default 中 lspEnabled=false、lspServers=nil；normalize 兜底（空命令丢弃、map 非 nil）。",
+      "files": [
+        "internal/settings/settings.go"
+      ],
+      "dependencies": [],
+      "acceptance": [
+        "旧 settings.json 兼容",
+        "默认不启用"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M2-08",
+      "milestone": "M2",
+      "title": "mock server 验证协议层全部行为",
+      "description": "握手、同步、各请求、通知、进程退出、超时、另存为后 URI 更新（N4）；含 gopls 真实 initialize 回归（SPIKE-03 项）。",
+      "files": [
+        "internal/lsp/client_test.go",
+        "internal/lsp/features_test.go",
+        "internal/lsp/documents_test.go",
+        "internal/lsp/diagnostics_test.go"
+      ],
+      "dependencies": [
+        "M2-01",
+        "M2-03",
+        "M2-04",
+        "M2-05",
+        "M2-06",
+        "M2-07"
+      ],
+      "acceptance": [
+        "全部测试通过",
+        "另存为 URI 更新测试通过"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M3-01",
+      "milestone": "M3",
+      "title": "App 持有 lsp manager 并初始化/关闭",
+      "description": "App 新增 lspMgr 字段；main/Prepare 初始化；BeforeQuit shutdown 所有 server；设置变更重启相关 server。",
+      "files": [
+        "internal/app/app.go",
+        "main.go"
+      ],
+      "dependencies": [
+        "M2-08"
+      ],
+      "acceptance": [
+        "生命周期正确",
+        "退出无残留进程"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M3-02",
+      "milestone": "M3",
+      "title": "在 newEditorState/configureEditor 挂 OnCompletion（debounce+取消）",
+      "description": "仅 Path!=\"\"、非只读、<20MB、<50万行、有语言；debounce 自动 100–150ms，Explicit 立即；每个请求 context.WithCancel + DispatchCall/Waiter.Wait + 代际号 + reqVersion + stateToken；过期/失效丢弃；goroutine → win.Update → ShowCompletions。N19/N21。",
+      "files": [
+        "internal/app/shortcut.go",
+        "internal/app/lsp_ui.go（新增）"
+      ],
+      "dependencies": [
+        "M3-01",
+        "M2-05"
+      ],
+      "acceptance": [
+        "debounce 生效",
+        "过期请求被取消",
+        "结果在主线程回填"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M3-03",
+      "milestone": "M3",
+      "title": "挂 OnHover（短 debounce + 版本/token 校验）",
+      "description": "短 debounce ~100ms；同样 context 取消 + 代际号 + 版本 + token；goroutine → win.Update → ShowHover。",
+      "files": [
+        "internal/app/lsp_ui.go"
+      ],
+      "dependencies": [
+        "M3-02"
+      ],
+      "acceptance": [
+        "快速划过不请求",
+        "结果在主线程回填"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M3-04",
+      "milestone": "M3",
+      "title": "挂 OnDefinition（压栈时机 + 跳转）",
+      "description": "拿到第一个目标 Location 后、真正 revealLocation 之前压栈「发起跳转时的光标快照」（doc.Path + editor.Pos + Selection）；多 Location 取第一个；失败/超时/空结果不压栈；跳转走 M1 的 revealLocation。N3。",
+      "files": [
+        "internal/app/lsp_ui.go",
+        "internal/app/navigation.go"
+      ],
+      "dependencies": [
+        "M3-01",
+        "M2-05",
+        "M1-06"
+      ],
+      "acceptance": [
+        "压栈时机正确",
+        "失败不压栈",
+        "跨文件未打开目标可跳转"
+      ],
+      "priority": "P0",
+      "status": "pending",
+      "reviewNote": "N3 — 异步跳转污染历史"
+    },
+    {
+      "id": "M3-05",
+      "milestone": "M3",
+      "title": "诊断推送到所有显示该文档的标签",
+      "description": "publishDiagnostics 到达或视图刷新时，遍历 tabForDocument 的所有标签（活动栏+非活动栏）调用 SetDiagnostics(version, ds)；version 优先用通知自带。D/N7。",
+      "files": [
+        "internal/app/lsp_ui.go",
+        "internal/app/view.go"
+      ],
+      "dependencies": [
+        "M3-01",
+        "M2-06"
+      ],
+      "acceptance": [
+        "多标签均收到诊断",
+        "版本位移正确"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M3-06",
+      "milestone": "M3",
+      "title": "设置面板 LSP UI（开关/命令/错误状态/重新连接）",
+      "description": "settings_ui.go 复用 700×640 卡片分组：总开关、各语言命令输入框、错误状态行、「重新连接」按钮；文案进两份 catalog 并 generate。N14。",
+      "files": [
+        "internal/app/settings_ui.go",
+        "locales/en.json",
+        "locales/zh-Hans.json",
+        "locales/catalog_gen.go"
+      ],
+      "dependencies": [
+        "M2-07",
+        "M2-03",
+        "M2-01",
+        "M3-01"
+      ],
+      "acceptance": [
+        "设置可操作",
+        "错误状态可见",
+        "重新连接可用"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M3-07",
+      "milestone": "M3",
+      "title": "路径变化处接入 lspMgr.renameDocument",
+      "description": "finishRename（fileops.go:110）、saveAs（actions.go:700）、批量保存（close.go:329）改 doc.Path 处调用 renameDocument(oldPath,newPath)。N4。",
+      "files": [
+        "internal/app/fileops.go",
+        "internal/app/actions.go",
+        "internal/app/close.go"
+      ],
+      "dependencies": [
+        "M2-04",
+        "M3-01"
+      ],
+      "acceptance": [
+        "另存为/重命名后服务端 URI 更新"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M3-08",
+      "milestone": "M3",
+      "title": "ui.Tester 验证 LSP 编辑器接线",
+      "description": "mock server 驱动验证补全列表、hover 文本、诊断下划线、定义跳转（同文件/跨文件未打开）、过期请求取消与丢弃、多标签诊断推送、失败不压栈、另存为后 URI 更新。",
+      "files": [
+        "internal/app/lsp_ui_test.go（新增）"
+      ],
+      "dependencies": [
+        "M3-02",
+        "M3-03",
+        "M3-04",
+        "M3-05",
+        "M3-07"
+      ],
+      "acceptance": [
+        "全部测试通过",
+        "-race 无警告"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M4-01",
+      "milestone": "M4",
+      "title": "实现符号引用浮层（仿 searchModal）",
+      "description": "浮层数据源：references（含 includeDeclaration）、callHierarchy/incomingCalls（callers）、implementation；结果 {path,line,col,preview} 按文件分组；↑/↓、↵、Esc；点击行走 revealLocation（含未打开）；上限 1000 条、行截断、空结果/错误文案进 catalog。",
+      "files": [
+        "internal/app/lsp_ui.go",
+        "locales/en.json",
+        "locales/zh-Hans.json",
+        "locales/catalog_gen.go"
+      ],
+      "dependencies": [
+        "M3-08",
+        "M1-06"
+      ],
+      "acceptance": [
+        "浮层可交互",
+        "跳转含未打开文件",
+        "空结果与截断提示"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M4-02",
+      "milestone": "M4",
+      "title": "右键菜单与 Shift+F12 入口",
+      "description": "editor.State.ContextMenu（state.go:132）加「查找引用 / 查看调用者 / 查看实现」；Shift+F12 走同一浮层（复用 shortcutDefs 机制）。",
+      "files": [
+        "internal/app/lsp_ui.go",
+        "internal/app/shortcut.go",
+        "internal/app/menu.go"
+      ],
+      "dependencies": [
+        "M4-01"
+      ],
+      "acceptance": [
+        "右键三项可用",
+        "Shift+F12 打开浮层"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M4-03",
+      "milestone": "M4",
+      "title": "mock server 验证引用列表",
+      "description": "返回多文件位置，验证列表、跳转（含未打开）、空结果、超时；跳转前压栈导航历史（M3-04 时机）。",
+      "files": [
+        "internal/app/lsp_ui_test.go"
+      ],
+      "dependencies": [
+        "M4-01",
+        "M4-02",
+        "M3-04"
+      ],
+      "acceptance": [
+        "多文件列表正确",
+        "跳转与历史压栈正确"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M5-01",
+      "milestone": "M5",
+      "title": "实现导航历史栈 navBack/navForward",
+      "description": "App 新增 navBack/navForward []navLocation；navLocation{path, sel, doc}（用 path，不用 ID）。压栈按 M3-04 时机；M4 引用跳转前同样处理；清空 navForward（浏览器式）；执行 back/forward 自身不压栈。",
+      "files": [
+        "internal/app/navigation.go"
+      ],
+      "dependencies": [
+        "M3-04",
+        "M4-03"
+      ],
+      "acceptance": [
+        "压栈/清栈正确",
+        "back/forward 自身不压栈"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M5-02",
+      "milestone": "M5",
+      "title": "实现 navigateBack/navigateForward 走 revealLocation",
+      "description": "弹出 navLocation → revealLocation；文档已关闭则跳过继续找下一条；用 path 而非 ID。",
+      "files": [
+        "internal/app/navigation.go"
+      ],
+      "dependencies": [
+        "M5-01",
+        "M1-06"
+      ],
+      "acceptance": [
+        "跳回原位置",
+        "关闭文档容错"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M5-03",
+      "milestone": "M5",
+      "title": "新增 shortcutNavigateBack/Forward（Alt+Left/Right）",
+      "description": "加入 shortcutDefs，默认 Alt+Left / Alt+Right，scope shortcutApp；复用现有 handleAppShortcuts + handleEditorShortcut 派发（不新建机制）；设置面板显示冲突提示（覆盖按词/子词移动）。N12。",
+      "files": [
+        "internal/app/shortcut.go",
+        "locales/en.json",
+        "locales/zh-Hans.json",
+        "locales/catalog_gen.go"
+      ],
+      "dependencies": [
+        "M5-02"
+      ],
+      "acceptance": [
+        "快捷键生效",
+        "冲突提示可见",
+        "可改键"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M5-04",
+      "milestone": "M5",
+      "title": "ui.Tester 验证导航历史与三焦点场景",
+      "description": "跳转→返回→光标回原位；前进；关闭目标容错；改键生效；编辑器/侧栏/浮层打开三种焦点下 Alt+Left 行为（浮层屏蔽属预期）；验证不触发按词移动光标。",
+      "files": [
+        "internal/app/shortcut_actions_test.go",
+        "internal/app/navigation_test.go（新增）"
+      ],
+      "dependencies": [
+        "M5-02",
+        "M5-03"
+      ],
+      "acceptance": [
+        "全部场景通过",
+        "三焦点行为正确"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M6-01",
+      "milestone": "M6",
+      "title": "新增 docs/15-lsp.md 并写明限制",
+      "description": "功能、配置、支持语言、快捷键；限制：不解析全局 gitignore/符号链接、无 include/exclude 输入框、LSP 只做补全/悬浮/诊断/定义/引用、导航历史不跨会话、诊断版本不明整批丢弃、VSCodeObjectCodec 忽略 Content-Type 头。",
+      "files": [
+        "docs/15-lsp.md（新增）"
+      ],
+      "dependencies": [
+        "M3-08",
+        "M4-03",
+        "M5-04"
+      ],
+      "acceptance": [
+        "文档完整",
+        "限制列明"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M6-02",
+      "milestone": "M6",
+      "title": "更新 docs/README.md、14-keyboard-shortcuts.md 与 CHANGELOG.md",
+      "description": "README 索引与增补表补新条目；14 文档补 Alt+Left/Right 与 Shift+F12；CHANGELOG 写简短用户可见变化。",
+      "files": [
+        "docs/README.md",
+        "docs/14-keyboard-shortcuts.md",
+        "CHANGELOG.md"
+      ],
+      "dependencies": [
+        "M6-01"
+      ],
+      "acceptance": [
+        "索引/文档/CHANGELOG 同步"
+      ],
+      "priority": "P1",
+      "status": "pending"
+    },
+    {
+      "id": "M6-03",
+      "milestone": "M6",
+      "title": "全量验证与构建",
+      "description": "go test ./... && go vet ./... && go build ./... && go tool mygo build；M1 的 -race 验证；确认 go mod tidy 后依赖树。",
+      "files": [],
+      "dependencies": [
+        "M1-15",
+        "M3-08",
+        "M4-03",
+        "M5-04",
+        "M6-02"
+      ],
+      "acceptance": [
+        "全部命令通过",
+        "-race 无警告",
+        "依赖树确认"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    },
+    {
+      "id": "M6-04",
+      "milestone": "M6",
+      "title": "功能分支合并回 main",
+      "description": "从 main 新建功能分支完成全部改动，最后 merge 回 main；禁止直接提交 main。",
+      "files": [],
+      "dependencies": [
+        "M6-03"
+      ],
+      "acceptance": [
+        "功能分支合并完成",
+        "main 无直接提交"
+      ],
+      "priority": "P0",
+      "status": "pending"
+    }
+  ]
+}

@@ -1,14 +1,19 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"regexp/syntax"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 	"unsafe"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/helloxz/zpad/internal/encoding"
+	"github.com/helloxz/zpad/internal/files"
 	"github.com/helloxz/zpad/locales"
 )
 
@@ -36,12 +41,15 @@ type textMatch struct {
 	start, end int
 }
 
-// searchHit is one match in one open document. start and end are buffer
-// offsets, for the editor to select; version says which text it was found
-// in, so a jump after an edit can look the match up again. preview is the
-// line around it, with matchAt and matchLen marking the match in preview.
+// searchHit is one match in one file. doc is set for an open document, whose
+// start and end are buffer offsets; otherwise path names a file on disk that
+// had no tab when the scan ran, and line/col locate the match. version says
+// which text it was found in, so a jump after an edit can look the match up
+// again. preview is the line around it, with matchAt and matchLen marking the
+// match in preview.
 type searchHit struct {
 	doc      *Document
+	path     string // absolute; set for both open and disk files
 	version  uint64
 	start    int
 	end      int
@@ -56,16 +64,34 @@ type searchHit struct {
 type searchRow struct {
 	header bool
 	doc    *Document
+	path   string
 	count  int
 	hit    searchHit
 }
 
-// searchInput is a document and the text it had when the scan started. A
-// snapshot stays as it was while the buffer changes, so the scan runs off
-// the main thread without locking the editor.
+// key gives a list row a stable identity. A path is present for every row
+// after a workspace scan, so the key is never empty and never collides
+// between two files with the same name in different folders.
+func (r searchRow) key() string {
+	path := r.path
+	if path == "" && r.doc != nil {
+		path = r.doc.Path
+	}
+	if r.header {
+		return "file:" + path
+	}
+	return "match:" + path + ":" + strconv.Itoa(r.hit.line) + ":" + strconv.Itoa(r.hit.col)
+}
+
+// searchInput is one file's text at the moment the scan started. An open
+// document contributes a snapshot, which stays as it was while the buffer
+// changes; a disk file contributes decoded text. Both are safe to scan off
+// the main thread.
 type searchInput struct {
 	doc  *Document
+	path string
 	snap editor.Snapshot
+	text string // set only for disk files
 }
 
 // compiledSearch holds a precompiled query so scanning many open documents
@@ -453,14 +479,21 @@ func scanDocuments(inputs []searchInput, query string, opt searchOptions, cancel
 		}
 		remaining := min(searchMaxPerFile, searchMaxTotal-total)
 		var matches []textMatch
-		if cs.lineSafe {
-			var wasCancelled bool
-			matches, wasCancelled, carry = cs.scanSnapshot(in.snap, remaining+1, cancel, carry)
-			if wasCancelled {
-				return rows, files, nil, truncated
+		var hitOf func(textMatch) searchHit
+		if in.doc != nil {
+			if cs.lineSafe {
+				var wasCancelled bool
+				matches, wasCancelled, carry = cs.scanSnapshot(in.snap, remaining+1, cancel, carry)
+				if wasCancelled {
+					return rows, files, nil, truncated
+				}
+			} else {
+				matches = cs.scan(in.snap.String(), remaining+1)
 			}
+			hitOf = func(m textMatch) searchHit { return makeHit(in.doc, in.snap, m) }
 		} else {
-			matches = cs.scan(in.snap.String(), remaining+1)
+			matches = cs.scan(in.text, remaining+1)
+			hitOf = func(m textMatch) searchHit { return makeTextHit(in.path, in.text, m) }
 		}
 		if len(matches) == 0 {
 			continue
@@ -470,9 +503,10 @@ func scanDocuments(inputs []searchInput, query string, opt searchOptions, cancel
 			truncated = true
 		}
 		files++
-		rows = append(rows, searchRow{header: true, doc: in.doc, count: len(matches)})
+		rows = append(rows, searchRow{header: true, doc: in.doc, path: in.path, count: len(matches)})
 		for _, m := range matches {
-			rows = append(rows, searchRow{hit: makeHit(in.doc, in.snap, m)})
+			hit := hitOf(m)
+			rows = append(rows, searchRow{hit: hit, path: hit.path})
 		}
 		total += len(matches)
 		if total >= searchMaxTotal && i < len(inputs)-1 {
@@ -500,11 +534,38 @@ func makeHit(doc *Document, snap editor.Snapshot, m textMatch) searchHit {
 	preview, at, n := previewLine(snap.Line(line), col, m.end-m.start)
 	return searchHit{
 		doc:      doc,
+		path:     doc.Path,
 		version:  snap.Version(),
 		start:    m.start,
 		end:      m.end,
 		line:     line,
 		col:      col,
+		preview:  preview,
+		matchAt:  at,
+		matchLen: n,
+	}
+}
+
+// makeTextHit describes a match in a disk file that has no open document.
+// Its path is what revealLocation uses to open the file when the user picks
+// the hit; start and end are text offsets, unused until a tab exists.
+func makeTextHit(path, text string, m textMatch) searchHit {
+	line := strings.Count(text[:m.start], "\n")
+	lineStart := strings.LastIndexByte(text[:m.start], '\n') + 1
+	col := m.start - lineStart
+	lineEnd := strings.IndexByte(text[m.start:], '\n')
+	if lineEnd < 0 {
+		lineEnd = len(text)
+	} else {
+		lineEnd += m.start
+	}
+	preview, at, n := previewLine(text[lineStart:lineEnd], col, m.end-m.start)
+	return searchHit{
+		path:     path,
+		line:     line,
+		col:      col,
+		start:    m.start,
+		end:      m.end,
 		preview:  preview,
 		matchAt:  at,
 		matchLen: n,
@@ -649,8 +710,69 @@ func (a *App) submitSearch() {
 	a.startSearch()
 }
 
-// startSearch scans the open documents now. It reads the snapshots it
-// takes, off the main thread; only the newest scan's results are kept.
+// searchInputs gathers what to scan: every open document first, so its
+// unsaved text is searched, then the files of the workspace that have no
+// tab. An open document is never read from disk a second time.
+func (a *App) searchOpenInputs() ([]searchInput, map[string]bool) {
+	docs := a.openDocuments()
+	inputs := make([]searchInput, 0, len(docs))
+	open := make(map[string]bool, len(docs))
+	for _, doc := range docs {
+		if doc.Path != "" {
+			open[filepath.Clean(doc.Path)] = true
+		}
+		inputs = append(inputs, searchInput{doc: doc, path: doc.Path, snap: doc.Buffer.Snapshot()})
+	}
+	return inputs, open
+}
+
+// addWorkspaceInputs appends workspace files with no open tab. It runs off
+// the main thread and stops when cancel closes.
+func (a *App) addWorkspaceInputs(inputs []searchInput, open map[string]bool, cancel <-chan struct{}) []searchInput {
+	if a.root == "" {
+		return inputs
+	}
+	files.WalkTextFiles(a.root, cancel, func(path string) bool {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return true
+		}
+		if open[filepath.Clean(abs)] {
+			return true
+		}
+		info, err := os.Stat(abs)
+		if err != nil || info.IsDir() || info.Size() > largeDegradeBytes || isBinaryFile(abs) {
+			return true
+		}
+		data, err := os.ReadFile(abs)
+		if err != nil {
+			return true
+		}
+		text, _, err := encoding.DetectAndDecodeOwned(data)
+		if err != nil {
+			return true
+		}
+		inputs = append(inputs, searchInput{path: abs, text: text})
+		return true
+	})
+	return inputs
+}
+
+// isBinaryFile checks the first sniffBytes of path for a NUL byte, as
+// isBinary does for a buffer, without reading the whole file twice.
+func isBinaryFile(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return true
+	}
+	defer f.Close()
+	var head [sniffBytes]byte
+	n, _ := f.Read(head[:])
+	return isBinary(head[:n])
+}
+
+// startSearch scans the gathered inputs off the main thread; only the
+// newest scan's results are kept.
 func (a *App) startSearch() {
 	a.stopSearch()
 	a.searchGen++
@@ -666,11 +788,7 @@ func (a *App) startSearch() {
 		a.searchSel = -1
 		return
 	}
-	docs := a.openDocuments()
-	inputs := make([]searchInput, 0, len(docs))
-	for _, doc := range docs {
-		inputs = append(inputs, searchInput{doc: doc, snap: doc.Buffer.Snapshot()})
-	}
+	inputs, open := a.searchOpenInputs()
 	cancel := make(chan struct{})
 	a.searchCancel = cancel
 	a.searchBusy = true
@@ -682,6 +800,7 @@ func (a *App) startSearch() {
 	a.searchFiles = 0
 	a.searchSel = -1
 	run := func() {
+		inputs = a.addWorkspaceInputs(inputs, open, cancel)
 		rows, files, err, truncated := scanDocuments(inputs, query, opt, cancel)
 		a.onUI(func() {
 			if gen != a.searchGen {
@@ -741,7 +860,8 @@ func (a *App) filterOpenRows(rows []searchRow) []searchRow {
 	removing := false
 	for _, row := range rows {
 		if row.header {
-			removing = !open[row.doc]
+			// A disk hit has no document; it stays until the user picks it.
+			removing = row.doc != nil && !open[row.doc]
 		}
 		if removing {
 			continue
@@ -779,6 +899,16 @@ func (a *App) selectedSearchHit() (searchHit, bool) {
 // panel. A document edited since the scan is searched again, and the match
 // nearest the line the results showed is taken.
 func (a *App) revealHit(h searchHit) {
+	if h.doc == nil {
+		// A workspace hit in a file no tab shows: open it and land where
+		// the scan found the match.
+		a.closeSearchPanel()
+		a.revealLocation(revealRequest{
+			path: h.path, line: h.line, col: h.col,
+			selLen: h.end - h.start,
+		})
+		return
+	}
 	if !a.isOpenDocument(h.doc) {
 		a.closeSearchPanel()
 		return

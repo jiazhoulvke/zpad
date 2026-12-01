@@ -756,6 +756,16 @@ func (msgs Messages) SearchOpenFilesLabel() string {
 	return Catalog.Format(msgs.locale, "searchOpenFilesLabel", nil)
 }
 
+// SearchWorkspaceLabel says "Search workspace"
+// in the language the app shows.
+func SearchWorkspaceLabel() string { return In(i18n.Locale()).SearchWorkspaceLabel() }
+
+// SearchWorkspaceLabel says "Search workspace"
+// in the language of msgs.
+func (msgs Messages) SearchWorkspaceLabel() string {
+	return Catalog.Format(msgs.locale, "searchWorkspaceLabel", nil)
+}
+
 // SearchCaseSensitive says "Match Case"
 // in the language the app shows.
 func SearchCaseSensitive() string { return In(i18n.Locale()).SearchCaseSensitive() }

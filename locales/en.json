@@ -104,6 +104,7 @@
   "searchInOpenFiles": "Search in Open Files",
   "searchInOpenFilesEllipsis": "Search in Open Files…",
   "searchOpenFilesLabel": "Search open files",
+  "searchWorkspaceLabel": "Search workspace",
   "searchCaseSensitive": "Match Case",
   "searchWholeWord": "Whole Word",
   "searchRegex": "Regular Expression",

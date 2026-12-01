@@ -1,6 +1,9 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -145,10 +148,14 @@ func TestSearchClickOpensTheMatchInItsDocument(t *testing.T) {
 	runSearch(t, a, tt)
 
 	// The second document's match: b.txt line 1, column 1.
+	for i, r := range a.searchRows {
+		t.Logf("ROW %d hdr=%v doc=%v path=%q hitdoc=%v hitpath=%q line=%d col=%d", i, r.header, r.doc != nil, r.path, r.hit.doc != nil, r.hit.path, r.hit.line, r.hit.col)
+	}
 	if err := tt.Click("b.txt:1:1"); err != nil {
 		t.Fatalf("click a result: %v; texts %q", err, tt.Texts())
 	}
 	tt.Frame()
+
 	if a.searchOpen {
 		t.Fatal("the panel stayed open after a click")
 	}
@@ -357,5 +364,68 @@ func TestSearchButtonTooltipShowsBelow(t *testing.T) {
 	}
 	if tip.Y < btn.Y+btn.H {
 		t.Fatalf("the tooltip is at %v, above the button %v", tip, btn)
+	}
+}
+
+// With a workspace open, the search scans files no tab shows and opens a
+// hit on the exact line the scan found it.
+func TestWorkspaceSearchFindsUnopenedFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "src")
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "latent.go"),
+		[]byte("package src\n\n// needle here\nfunc F() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("ignored.go\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ignored.go"), []byte("needle\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	a := New(settings.Default(), dir)
+	a.setWorkspace(dir)
+	tt := ui.NewTester(a.View, 900, 700)
+	for range 2 {
+		tt.Frame()
+	}
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	tt.Frame()
+	if !tt.HasText(locales.SearchWorkspaceLabel()) {
+		t.Fatalf("the panel is not in workspace mode; texts %q", tt.Texts())
+	}
+	tt.Type("needle")
+	tt.Frame()
+	runSearch(t, a, tt)
+
+	if len(a.searchRows) == 0 {
+		t.Fatal("no search rows")
+	}
+	found := false
+	for _, row := range a.searchRows {
+		if !row.header && strings.HasSuffix(row.path, "latent.go") && row.hit.line == 2 {
+			found = true
+		}
+		if !row.header && strings.HasSuffix(row.path, "ignored.go") {
+			t.Fatal(".gitignore did not exclude ignored.go")
+		}
+	}
+	if !found {
+		t.Fatalf("workspace hit not found; rows %+v", a.searchRows)
+	}
+
+	// Open the hit and check the caret lands on the reported line.
+	a.revealHit(a.searchRows[1].hit)
+	tt.Frame()
+	doc := a.findDocument(filepath.Join(path, "latent.go"))
+	if doc == nil {
+		t.Fatal("the hit did not open its file")
+	}
+	tab := a.tabForDocument(doc)
+	if tab == nil || tab.state.CursorPos().Line != 2 {
+		t.Fatalf("the hit did not land on line 2; tab %v", tab)
 	}
 }

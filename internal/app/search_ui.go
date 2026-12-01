@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/helloxz/zpad/internal/theme"
@@ -44,9 +45,13 @@ func (a *App) searchField(c *ui.Context, t *ui.Theme) {
 			Padding(0, 10).Radius(6).Background(t.Surface).Border(1, t.Border)
 		var in ui.Element
 		field.Children(func() {
+			label := locales.SearchOpenFilesLabel()
+			if a.root != "" {
+				label = locales.SearchWorkspaceLabel()
+			}
 			in = ui.TextInputBase(c, &a.searchQuery).Grow(1).
-				Label(locales.SearchOpenFilesLabel()).
-				Placeholder(locales.SearchOpenFilesLabel())
+				Label(label).
+				Placeholder(label)
 			if a.searchFocus {
 				in.Focus()
 				a.searchFocus = false
@@ -217,20 +222,23 @@ func (a *App) searchBody(c *ui.Context, t *ui.Theme) {
 			return ""
 		}
 		row := a.searchRows[i]
-		if row.header {
-			return row.doc.Name()
+		name := row.path
+		if name == "" && row.doc != nil {
+			name = row.doc.Path
 		}
-		return fmt.Sprintf("%s:%d:%d", row.hit.doc.Name(), row.hit.line+1, row.hit.col+1)
+		if name == "" {
+			return ""
+		}
+		if row.header {
+			return filepath.Base(name)
+		}
+		return fmt.Sprintf("%s:%d:%d", filepath.Base(name), row.hit.line+1, row.hit.col+1)
 	}
 	a.searchList.Key = func(i int) any {
 		if i < 0 || i >= len(a.searchRows) {
 			return i
 		}
-		row := a.searchRows[i]
-		if row.header {
-			return "file:" + row.doc.ID
-		}
-		return fmt.Sprintf("match:%s:%d:%d", row.hit.doc.ID, row.hit.line, row.hit.col)
+		return a.searchRows[i].key()
 	}
 	var list ui.Element
 	ui.Themed(c, theme.ResultList(t)).Grow(1).Background(ui.Transparent).Children(func() {
@@ -252,16 +260,22 @@ func (a *App) searchBody(c *ui.Context, t *ui.Theme) {
 }
 
 func (a *App) searchHeaderRow(c *ui.Context, t *ui.Theme, row searchRow) {
+	name, tooltip := "", ""
+	if row.doc != nil {
+		name, tooltip = row.doc.Name(), row.doc.Path
+	} else if row.path != "" {
+		name, tooltip = filepath.Base(row.path), row.path
+	}
 	h := ui.Row(c).FillWidth().Height(26).Padding(0, 8).Gap(6).
 		AlignItems(ui.Center).Background(t.Surface)
 	h.Children(func() {
 		ui.Icon(c, iconFile).FontSize(12).TextColor(t.TextMuted).Shrink(0)
-		ui.Text(c, row.doc.Name()).FontSize(12).Bold().SingleLine().TruncateMiddle()
+		ui.Text(c, name).FontSize(12).Bold().SingleLine().TruncateMiddle()
 		ui.Spacer(c)
 		ui.Text(c, fmt.Sprintf("%d", row.count)).FontSize(11).TextColor(t.TextMuted).Shrink(0)
 	})
-	if row.doc.Path != "" {
-		h.Tooltip(row.doc.Path)
+	if tooltip != "" {
+		h.Tooltip(tooltip)
 	}
 }
 

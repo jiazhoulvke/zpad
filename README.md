@@ -1,5 +1,7 @@
 # ZPad
 
+> **关于本仓库**：这是 [helloxz/zpad](https://github.com/helloxz/zpad) 的 fork，在其基础上增加了 LSP、工作区搜索、导航历史与资源管理器右键菜单等功能。新增功能见下方「与原项目的差异」；其余行为与原项目一致。
+
 ZPad 是一款轻量、原生、纯粹的文本编辑器，基于 [MyGo](https://mygo.run/) 框架进行开发，没有插件、没有云同步、没有 Git、没有 AI、没有 WebView。
 
 ## 功能特点
@@ -19,6 +21,20 @@ ZPad 是一款轻量、原生、纯粹的文本编辑器，基于 [MyGo](https:/
 - LSP 支持：可配置任意语言服务器，提供补全、悬浮文档、诊断、跳转定义与引用列表
 - 导航历史：`Alt+←/→` 或鼠标侧键在跳转定义 / 引用后返回 / 前进
 - Windows 资源管理器右键菜单：一键添加 / 清理「Open in ZPad」
+
+## 与原项目的差异
+
+本 fork 基于 [helloxz/zpad](https://github.com/helloxz/zpad)，在其之上新增：
+
+- **LSP**：手动配置语言服务器（默认关闭），支持补全、悬浮、诊断、跳转定义与引用列表；设置面板可添加 / 修改 / 删除任意数量的语言，状态栏显示运行状态与完整命令行。
+- **搜索**：`Ctrl+Shift+F` 扩展到整个工作区（尊重 `.gitignore`，含未保存内容）；保留 `Ctrl+Alt+F` 只搜索已打开的文件。后台并行扫描，输入新查询会取消旧搜索。
+- **导航**：`F12` 跳转定义后可用 `Alt+←/→` 或鼠标侧键返回 / 前进；`Shift+F12` 打开引用列表。
+- **Windows 右键菜单**：设置里一键添加 / 清理「Open in ZPad」，无需管理员权限，带应用图标。
+- **稳健性修复**：日志句柄在退出时正确释放；LSP 服务器以打开的工作区为启动目录；Windows 上启动 LSP 不弹出 cmd 窗口。
+
+原项目的编辑器、分栏、主题、Markdown 预览、片段、文本工具、会话恢复、自动更新等均保持不变。详细实现记录见 [docs/15-lsp.md](./docs/15-lsp.md)、[docs/16-search-optimization-plan.md](./docs/16-search-optimization-plan.md)。
+
+仓库地址：<https://github.com/jiazhoulvke/zpad>（fork）；原项目：<https://github.com/helloxz/zpad>。
 
 ## 快捷键
 

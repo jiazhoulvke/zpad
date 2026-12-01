@@ -4173,3 +4173,13 @@ func ContextMenuNotInstalled() string { return In(i18n.Locale()).ContextMenuNotI
 func (msgs Messages) ContextMenuNotInstalled() string {
 	return Catalog.Format(msgs.locale, "contextMenuNotInstalled", nil)
 }
+
+// ContextMenuStale says "Context menu points at an older ZPad. Click Add to repair."
+// in the language the app shows.
+func ContextMenuStale() string { return In(i18n.Locale()).ContextMenuStale() }
+
+// ContextMenuStale says "Context menu points at an older ZPad. Click Add to repair."
+// in the language of msgs.
+func (msgs Messages) ContextMenuStale() string {
+	return Catalog.Format(msgs.locale, "contextMenuStale", nil)
+}

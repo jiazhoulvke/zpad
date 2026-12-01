@@ -730,5 +730,6 @@
   "contextMenuUnsupported": "Only available on Windows.",
   "contextMenuFailed": "Could not update the context menu: {error}",
   "contextMenuInstalled": "Context menu is installed.",
-  "contextMenuNotInstalled": "Context menu is not installed."
+  "contextMenuNotInstalled": "Context menu is not installed.",
+  "contextMenuStale": "Context menu points at an older ZPad. Click Add to repair."
 }

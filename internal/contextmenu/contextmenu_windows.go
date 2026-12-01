@@ -23,47 +23,47 @@ const (
 
 func supported() bool { return true }
 
-func installed() (bool, error) {
+func installed() (bool, bool, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	exe, err = filepath.Abs(exe)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	for _, root := range []string{folderKey, backgroundKey} {
 		key, err := registry.OpenKey(registry.CURRENT_USER, root+`\command`, registry.QUERY_VALUE)
 		if err == registry.ErrNotExist {
-			return false, nil
+			return false, false, nil
 		}
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		value, _, err := key.GetStringValue("")
 		key.Close()
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		if !commandMatches(value, exe) {
-			return false, nil
+			return false, true, nil // a menu exists, but points elsewhere
 		}
 		// An install from before the icon was added is incomplete: report
 		// it as not installed so "Add" refreshes it with the icon.
 		menuKey, err := registry.OpenKey(registry.CURRENT_USER, root, registry.QUERY_VALUE)
 		if err == registry.ErrNotExist {
-			return false, nil
+			return false, true, nil
 		}
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		icon, _, err := menuKey.GetStringValue("Icon")
 		menuKey.Close()
 		if err != nil || icon != `"`+exe+`",0` {
-			return false, nil
+			return false, true, nil
 		}
 	}
-	return true, nil
+	return true, false, nil
 }
 
 func add() error {

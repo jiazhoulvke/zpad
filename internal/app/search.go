@@ -205,6 +205,19 @@ func regexLineSafe(pat string) bool {
 	return ok(ast)
 }
 
+// acceptRegexMatch applies the filters shared by scan and scanCancel:
+// skip empty matches, optionally require whole words, and stop at limit.
+func (cs *compiledSearch) acceptRegexMatch(out []textMatch, m []int, text string, limit int) ([]textMatch, bool) {
+	if m[1] == m[0] {
+		return out, false
+	}
+	if cs.opt.wholeWord && !wholeWordAt(text, m[0], m[1]) {
+		return out, false
+	}
+	out = append(out, textMatch{m[0], m[1]})
+	return out, len(out) >= limit
+}
+
 func (cs *compiledSearch) scan(text string, limit int) []textMatch {
 	if cs.query == "" || limit <= 0 {
 		return nil
@@ -212,14 +225,9 @@ func (cs *compiledSearch) scan(text string, limit int) []textMatch {
 	if cs.re != nil {
 		var out []textMatch
 		for _, m := range cs.re.FindAllStringIndex(text, limit) {
-			if m[1] == m[0] {
-				continue
-			}
-			if cs.opt.wholeWord && !wholeWordAt(text, m[0], m[1]) {
-				continue
-			}
-			out = append(out, textMatch{m[0], m[1]})
-			if len(out) >= limit {
+			var full bool
+			out, full = cs.acceptRegexMatch(out, m, text, limit)
+			if full {
 				break
 			}
 		}
@@ -231,16 +239,59 @@ func (cs *compiledSearch) scan(text string, limit int) []textMatch {
 	return plainMatches(text, cs.query, cs.needle, cs.opt.wholeWord, limit, strings.Index)
 }
 
-// scanCancel is scan with a cancellation check. The regexp path is the only
-// one that needs it: FindAllStringIndex runs a whole text before returning,
-// which on a large file can keep a stale search alive after the user has
-// started a new one. The literal paths are already chunked by scanSnapshot
-// or bounded by strings.Index.
-//
-// The cancelled flag reports that the caller stopped early; matches found
-// before the cancel are still returned. The match semantics are identical
-// to scan: no overlapping or empty matches, whole-word filtering applied,
-// at most limit accepted matches.
+// regexMaxWidth returns an upper bound on the number of bytes a match of
+// pat can span, or -1 when it is unbounded (a repetition with no upper
+// limit, a \w* etc). A bounded width lets scanCancel run the regexp over
+// overlapping windows so it can observe cancel between them.
+func regexMaxWidth(pat string) int {
+	ast, err := syntax.Parse(pat, syntax.Perl)
+	if err != nil {
+		return -1
+	}
+	var width func(*syntax.Regexp) int
+	width = func(r *syntax.Regexp) int {
+		switch r.Op {
+		case syntax.OpNoMatch, syntax.OpEmptyMatch:
+			return 0
+		case syntax.OpLiteral:
+			n := 0
+			for _, c := range r.Rune {
+				n += utf8.RuneLen(c)
+			}
+			return n
+		case syntax.OpAnyChar, syntax.OpAnyCharNotNL, syntax.OpCharClass:
+			return 4 // a rune, at most 4 bytes
+		case syntax.OpConcat, syntax.OpAlternate:
+			m := 0
+			for _, sub := range r.Sub {
+				w := width(sub)
+				if w < 0 {
+					return -1
+				}
+				m += w
+			}
+			return m
+		case syntax.OpCapture:
+			return width(r.Sub[0])
+		case syntax.OpQuest:
+			return width(r.Sub[0])
+		case syntax.OpStar, syntax.OpPlus:
+			return -1 // unbounded
+		case syntax.OpRepeat:
+			if r.Max < 0 {
+				return -1
+			}
+			return width(r.Sub[0]) * r.Max
+		}
+		return -1
+	}
+	return width(ast)
+}
+
+// scanCancel is scan with a cancellation check. The regexp path runs over
+// overlapping windows when the pattern has a bounded match width, so cancel
+// is observed between windows; an unbounded pattern is scanned in one call
+// but still checks cancel before it starts.
 func (cs *compiledSearch) scanCancel(text string, limit int, cancel <-chan struct{}) ([]textMatch, bool) {
 	if cs.re == nil || cancel == nil {
 		return cs.scan(text, limit), false
@@ -248,30 +299,54 @@ func (cs *compiledSearch) scanCancel(text string, limit int, cancel <-chan struc
 	if cs.query == "" || limit <= 0 {
 		return nil, false
 	}
-	// RE2's FindAllStringIndex over a 10 MB text is well under a millisecond
-	// in practice, so a single call is not a responsiveness hazard. Check
-	// cancel before it and after collecting each accepted match: a live
-	// match stream (the usual case for a stale query) stops promptly, and
-	// a no-match scan finishes quickly on its own.
 	if cancelled(cancel) {
 		return nil, true
 	}
 	var out []textMatch
-	matches := cs.re.FindAllStringIndex(text, limit)
-	checks := 0
-	for _, m := range matches {
-		if checks++; checks&63 == 0 && cancelled(cancel) {
+	// FindAllStringIndex is bounded at limit, so the whole-text path is
+	// already capped; windowing only helps when the text is large enough.
+	const windowSize = 256 << 10
+	width := regexMaxWidth(cs.re.String())
+	if width < 0 || len(text) <= windowSize+width {
+		for _, m := range cs.re.FindAllStringIndex(text, limit) {
+			if cancelled(cancel) {
+				return out, true
+			}
+			var full bool
+			out, full = cs.acceptRegexMatch(out, m, text, limit)
+			if full {
+				break
+			}
+		}
+		return out, false
+	}
+
+	// Scan overlapping windows. A match may start before a window and end
+	// inside it; the overlap of width bytes covers that. Offset comparisons
+	// keep only matches that begin before the window's end, so each match
+	// is emitted once.
+	seen := -1
+	for begin := 0; begin < len(text); begin += windowSize {
+		if cancelled(cancel) {
 			return out, true
 		}
-		if m[1] == m[0] {
-			continue
+		end := min(begin+windowSize+width, len(text))
+		seg := text[begin:end]
+		cut := end - begin // matches starting at/after cut belong to a later window
+		if width > 0 && end < len(text) {
+			cut = windowSize
 		}
-		if cs.opt.wholeWord && !wholeWordAt(text, m[0], m[1]) {
-			continue
-		}
-		out = append(out, textMatch{m[0], m[1]})
-		if len(out) >= limit {
-			break
+		for _, m := range cs.re.FindAllStringIndex(seg, limit) {
+			absStart := begin + m[0]
+			if absStart <= seen || m[0] >= cut {
+				continue
+			}
+			seen = absStart
+			var full bool
+			out, full = cs.acceptRegexMatch(out, []int{absStart, begin + m[1]}, text, limit)
+			if full {
+				return out, false
+			}
 		}
 	}
 	return out, false
@@ -582,9 +657,10 @@ func scanDocumentsWith(workers int, inputs []searchInput, query string, opt sear
 		return nil, 0, compileErr, false
 	}
 
-	// Each input is capped per file; the global cap is applied while
-	// aggregating in input order below. The +1 lets us detect a per-file
-	// overflow exactly as the serial code did.
+	// Each input is capped per file; the global cap is applied in input
+	// order during aggregation, which keeps results identical to the
+	// serial algorithm. Workers may scan a little beyond the global cap,
+	// but that buys parallelism without changing any result.
 	perFile := searchMaxPerFile + 1
 	results := make([]inputResult, len(inputs))
 	if workers == 0 {

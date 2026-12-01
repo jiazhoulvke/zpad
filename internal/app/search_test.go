@@ -534,3 +534,75 @@ func TestScanDocumentsParallelStopsWhenCancelled(t *testing.T) {
 		t.Fatalf("rows %d after cancel", len(rows))
 	}
 }
+
+// A regex scan over text larger than the window must produce the same
+// matches as a whole-text scan, including matches spanning a window edge.
+func TestScanCancelWindowedMatchesWholeText(t *testing.T) {
+	// Put a match right at a 256KB window boundary (256*1024 = 262144).
+	text := strings.Repeat("x", 262140) + "TARGET" + strings.Repeat("y", 100)
+	cs, err := compileSearch("TARGE.T", searchOptions{regex: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := cs.scan(text, 10)
+	got, cancelled := cs.scanCancel(text, 10, make(chan struct{}))
+	if cancelled {
+		t.Fatal("unexpected cancel")
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("windowed = %v, whole = %v", got, want)
+	}
+	// A bounded-width regex with a quantifier also needs correct width.
+	cs2, _ := compileSearch("TARGE.{1,3}T", searchOptions{regex: true})
+	want2 := cs2.scan(text, 10)
+	got2, _ := cs2.scanCancel(text, 10, make(chan struct{}))
+	if !reflect.DeepEqual(got2, want2) {
+		t.Fatalf("windowed bounded = %v, whole = %v", got2, want2)
+	}
+}
+
+// Cancel closes during a long regex scan over windowed text: the scan must
+// stop early and report cancelled, not run to completion.
+func TestScanCancelWindowedStopsEarly(t *testing.T) {
+	text := strings.Repeat("no match here\n", 100_000) + "TARGET\n"
+	cs, _ := compileSearch("TARGET.*", searchOptions{regex: true})
+	cancel := make(chan struct{})
+	close(cancel)
+	start := time.Now()
+	got, cancelled := cs.scanCancel(text, 10, cancel)
+	if !cancelled {
+		t.Fatal("closed cancel did not stop the windowed scan")
+	}
+	if len(got) != 0 {
+		t.Fatalf("matches after cancel: %v", got)
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("windowed cancel was not prompt")
+	}
+}
+
+// Crossing the global match cap must behave identically in parallel and
+// serial mode: same rows, files and truncated flag.
+func TestScanDocumentsParallelRespectsGlobalCap(t *testing.T) {
+	var inputs []searchInput
+	for i := 0; i < 30; i++ {
+		path := fmt.Sprintf("/tmp/cap-%02d.txt", i)
+		text := strings.Repeat("needle on line\n", searchMaxPerFile+10)
+		doc := docAt(path, text)
+		inputs = append(inputs, searchInput{doc: doc, snap: doc.Buffer.Snapshot(), path: path})
+	}
+	serialRows, serialFiles, _, serialTrunc := scanDocumentsWith(1, inputs, "needle", searchOptions{}, make(chan struct{}))
+	parallelRows, parallelFiles, _, parallelTrunc := scanDocumentsWith(4, inputs, "needle", searchOptions{}, make(chan struct{}))
+	if serialFiles != parallelFiles || serialTrunc != parallelTrunc || len(serialRows) != len(parallelRows) {
+		t.Fatalf("serial(files=%d trunc=%v rows=%d) != parallel(files=%d trunc=%v rows=%d)",
+			serialFiles, serialTrunc, len(serialRows), parallelFiles, parallelTrunc, len(parallelRows))
+	}
+	for i := range serialRows {
+		if !reflect.DeepEqual(serialRows[i], parallelRows[i]) {
+			t.Fatalf("row %d differs: %+v vs %+v", i, serialRows[i], parallelRows[i])
+		}
+	}
+	if !serialTrunc {
+		t.Fatal("expected truncation at the global cap")
+	}
+}

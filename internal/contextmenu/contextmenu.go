@@ -7,8 +7,10 @@ package contextmenu
 // context menu.
 func Supported() bool { return supported() }
 
-// Installed reports whether the menu is currently registered.
-func Installed() (bool, error) { return installed() }
+// Installed reports whether the menu is currently registered and points
+// at this executable. stale is true when a menu exists but points at an
+// older ZPad path, so the user knows to repair it.
+func Installed() (isInstalled, stale bool, err error) { return installed() }
 
 // Add registers the context menu for the current user.
 func Add() error { return add() }

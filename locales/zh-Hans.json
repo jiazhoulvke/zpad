@@ -499,5 +499,6 @@
   "contextMenuUnsupported": "仅 Windows 支持。",
   "contextMenuFailed": "更新右键菜单失败：{error}",
   "contextMenuInstalled": "右键菜单已安装。",
-  "contextMenuNotInstalled": "右键菜单未安装。"
+  "contextMenuNotInstalled": "右键菜单未安装。",
+  "contextMenuStale": "右键菜单指向旧版 ZPad，点击「添加右键菜单」修复。"
 }

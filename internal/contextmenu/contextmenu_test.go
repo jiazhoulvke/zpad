@@ -1,6 +1,7 @@
 package contextmenu
 
 import (
+	"golang.org/x/sys/windows/registry"
 	"runtime"
 	"testing"
 )
@@ -22,19 +23,19 @@ func TestAddRemoveRoundTrip(t *testing.T) {
 		if err := Remove(); err != nil {
 			t.Fatalf("Remove on unsupported platform: %v", err)
 		}
-		if installed, _ := Installed(); installed {
+		if installed, _, _ := Installed(); installed {
 			t.Fatal("unsupported platform reports installed")
 		}
 		return
 	}
-	before, err := Installed()
+	before, _, err := Installed()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := Add(); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	installed, err := Installed()
+	installed, _, err := Installed()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,39 @@ func TestAddRemoveRoundTrip(t *testing.T) {
 	if err := Remove(); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	if installed, err := Installed(); err != nil || installed {
+	if installed, _, err := Installed(); err != nil || installed {
 		t.Fatalf("after Remove: installed=%v err=%v", installed, err)
+	}
+}
+
+// A menu that exists but points at a different executable is reported as
+// stale rather than absent, so Settings can offer a repair action.
+func TestStaleInstallation(t *testing.T) {
+	if !Supported() {
+		return
+	}
+	// Point the command at a different path to simulate an old install.
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, folderKey+`\command`, registry.SET_VALUE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key.SetStringValue("", `"C:\old\ZPad.exe" "%V"`)
+	key.Close()
+	t.Cleanup(func() { _ = Remove() })
+
+	installed, stale, err := Installed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if installed || !stale {
+		t.Fatalf("installed=%v stale=%v, want false/true", installed, stale)
+	}
+	// Repair via Add, then it should be installed and not stale.
+	if err := Add(); err != nil {
+		t.Fatal(err)
+	}
+	installed, stale, err = Installed()
+	if err != nil || !installed || stale {
+		t.Fatalf("after Add: installed=%v stale=%v err=%v", installed, stale, err)
 	}
 }

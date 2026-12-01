@@ -804,14 +804,16 @@ func (a *App) settingsContextMenu(c *ui.Context, t *ui.Theme) {
 	if !contextmenu.Supported() {
 		return
 	}
-	installed, err := contextmenu.Installed()
+	installed, stale, err := contextmenu.Installed()
 	if err != nil {
-		installed = false
+		installed, stale = false, false
 	}
 	a.settingsSection(c, t, iconFolder, locales.ContextMenuSection(), func() {
 		ui.Text(c, locales.ContextMenuDescription()).FontSize(12).TextColor(t.TextMuted)
 		if installed {
 			ui.Text(c, locales.ContextMenuInstalled()).FontSize(12).TextColor(t.Success)
+		} else if stale {
+			ui.Text(c, locales.ContextMenuStale()).FontSize(12).TextColor(t.Warning)
 		} else {
 			ui.Text(c, locales.ContextMenuNotInstalled()).FontSize(12).TextColor(t.TextMuted)
 		}

@@ -181,8 +181,19 @@ func (c *Client) Close() {
 		cancel()
 	}
 	if cmd != nil && cmd.Process != nil {
-		_ = cmd.Process.Kill()
-		_, _ = cmd.Process.Wait()
+		// Give a server that answered shutdown a moment to exit on its own:
+		// a clean exit also reaps the children it spawned (e.g. go list).
+		done := make(chan struct{})
+		go func() {
+			_, _ = cmd.Process.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(500 * time.Millisecond):
+			_ = cmd.Process.Kill()
+			<-done
+		}
 	}
 }
 

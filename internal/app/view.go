@@ -105,6 +105,9 @@ func (a *App) View(c *ui.Context) {
 		}
 		a.statusBar(c, t)
 		a.settingsModal(c, t)
+		// Opened from inside Settings: draw after settingsModal so the
+		// dialog sits above the settings panel rather than behind it.
+		a.lspServerModal(c, t)
 		if !a.showSettings {
 			a.aboutModal(c, t)
 			if !a.aboutOpen {
@@ -113,7 +116,6 @@ func (a *App) View(c *ui.Context) {
 				a.searchModal(c, t)
 				a.snippetsModal(c, t)
 				a.referencesModal(c, t)
-				a.lspServerModal(c, t)
 				a.snippetEditModal(c, t)
 				a.groupEditModal(c, t)
 				a.diffModal(c, t)

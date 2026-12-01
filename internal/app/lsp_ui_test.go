@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/helloxz/zpad/internal/lsp"
 	"github.com/helloxz/zpad/internal/settings"
+	"github.com/helloxz/zpad/locales"
 )
 
 // lspMockServer is the same shape as the core package's mock, but here it
@@ -250,5 +251,24 @@ func TestApplyLspServerAddEditDelete(t *testing.T) {
 	}
 	if len(a.Settings.LSPServers) != 20 {
 		t.Fatalf("expected 20 servers, got %d", len(a.Settings.LSPServers))
+	}
+}
+
+// The add-language dialog is opened from inside Settings, so it must still
+// be drawn while the settings panel is open (and on top of it).
+func TestLspServerDialogDrawsOverSettings(t *testing.T) {
+	st := settings.Default()
+	st.LSPEnabled = true
+	a := New(st, t.TempDir())
+	a.showSettings = true
+	a.openLspServerDialog("")
+	tt := ui.NewTester(a.View, 1000, 700)
+	tt.Frame()
+
+	if !tt.HasText(locales.LspAddTitle()) {
+		t.Fatalf("add-language dialog not drawn while settings is open; texts %q", tt.Texts())
+	}
+	if !tt.HasText(locales.SettingsTitle()) {
+		t.Fatal("settings panel vanished")
 	}
 }

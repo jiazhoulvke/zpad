@@ -39,8 +39,24 @@ const (
 // path it opened. It returns "" when logging is off (ZPAD_LOG=off) or the
 // file cannot be written: logging never keeps the editor from starting.
 // ZPAD_LOG names another file.
+// currentLog is the file behind the standard logger's output. Closing it
+// before a new log is opened (and on quit) releases the handle so Windows
+// lets a rotated log be renamed or a temp directory be removed.
+var currentLog *os.File
+
+// CloseLogging releases the diagnostic log's file handle. It is safe to
+// call more than once and is a no-op when logging is off.
+func CloseLogging() {
+	if currentLog == nil {
+		return
+	}
+	_ = currentLog.Close()
+	currentLog = nil
+}
+
 func SetupLogging(dir string) string {
 	if os.Getenv("ZPAD_LOG") == "off" {
+		CloseLogging()
 		return ""
 	}
 	path := filepath.Join(dir, LogName)
@@ -52,6 +68,9 @@ func SetupLogging(dir string) string {
 		// without bound; the next launch starts a fresh one.
 		os.Rename(path, path+".1")
 	}
+	// Rotate first, then release the old handle: on Windows an open file
+	// cannot be renamed or removed, which made log rotation fail silently.
+	CloseLogging()
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return ""
@@ -60,6 +79,7 @@ func SetupLogging(dir string) string {
 	// stderr may not be writable on Windows.
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 	log.SetOutput(io.MultiWriter(f, os.Stderr))
+	currentLog = f
 	return path
 }
 

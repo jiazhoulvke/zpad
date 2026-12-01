@@ -18,11 +18,13 @@ func keepLogger(t *testing.T) {
 		log.SetOutput(out)
 		log.SetFlags(flags)
 		log.SetPrefix(prefix)
+		CloseLogging()
 	})
 }
 
 func TestSetupLoggingWritesTheFile(t *testing.T) {
 	keepLogger(t)
+	defer CloseLogging()
 	t.Setenv("ZPAD_LOG", "")
 	dir := t.TempDir()
 	path := SetupLogging(dir)
@@ -41,6 +43,7 @@ func TestSetupLoggingWritesTheFile(t *testing.T) {
 
 func TestSetupLoggingRotatesTheOldLog(t *testing.T) {
 	keepLogger(t)
+	defer CloseLogging()
 	t.Setenv("ZPAD_LOG", "")
 	dir := t.TempDir()
 	path := filepath.Join(dir, LogName)
@@ -106,5 +109,24 @@ func TestFastFramesStayQuiet(t *testing.T) {
 	}
 	if buf.Len() != 0 {
 		t.Fatalf("fast frames were reported: %q", buf.String())
+	}
+}
+
+// Calling SetupLogging twice must release the first file handle, otherwise
+// the old log stays locked on Windows after a rotation or a re-init.
+func TestSetupLoggingClosesPreviousHandle(t *testing.T) {
+	keepLogger(t)
+	defer CloseLogging()
+	t.Setenv("ZPAD_LOG", "")
+	dir := t.TempDir()
+	first := SetupLogging(dir)
+	if first == "" {
+		t.Fatal("first SetupLogging failed")
+	}
+	second := t.TempDir()
+	SetupLogging(second)
+	// The first file can be removed only if its handle was closed.
+	if err := os.Remove(first); err != nil {
+		t.Fatalf("first log still open after a second SetupLogging: %v", err)
 	}
 }

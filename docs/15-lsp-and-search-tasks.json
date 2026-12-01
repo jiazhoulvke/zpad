@@ -370,7 +370,7 @@
         "记录 websocket 依赖到决策文档"
       ],
       "priority": "P1",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-SPIKE-02",
@@ -388,7 +388,7 @@
         "AsyncHandler 无死锁"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-SPIKE-03",
@@ -407,7 +407,7 @@
         "Content-Type 头被忽略不影响解析"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-01",
@@ -426,7 +426,7 @@
         "失败按 lastErrorKey 去重/静默"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-02",
@@ -444,7 +444,7 @@
         "UTF-16 偏移转换正确（含中文/emoji/CRLF）"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-03",
@@ -463,7 +463,7 @@
         "失败状态可见"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-04",
@@ -483,7 +483,7 @@
         "快照读取不阻塞 UI"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-05",
@@ -503,7 +503,7 @@
         "结果带 version/URI"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-06",
@@ -522,7 +522,7 @@
         "version 缺失时回退 syncedVersion"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-07",
@@ -538,7 +538,7 @@
         "默认不启用"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2-08",
@@ -564,7 +564,7 @@
         "另存为 URI 更新测试通过"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3-01",

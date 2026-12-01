@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/helloxz/zpad/internal/atomicfile"
 )
@@ -62,6 +63,13 @@ type Settings struct {
 	// with Vim's motions and operators. It is off by default.
 	VimMode bool `json:"vimMode"`
 
+	// LSP enables language servers, and LSPServers maps a language id (as
+	// the editor uses it, e.g. "go") to the command that starts its
+	// server. Both are manual: LSP is off until the user enables it and
+	// supplies a command for a language.
+	LSPEnabled bool              `json:"lspEnabled"`
+	LSPServers map[string]string `json:"lspServers,omitempty"`
+
 	DefaultEncoding string `json:"defaultEncoding"`   // utf-8 | utf-8-bom | utf-16le | utf-16be | gb18030
 	DefaultEOL      string `json:"defaultLineEnding"` // "\n" | "\r\n" | "\r"
 	LargeFileMB     int    `json:"largeFileMB"`
@@ -104,6 +112,7 @@ func Default() Settings {
 		Whitespace:  "selection",
 		AutoClose:   true,
 		VimMode:     false,
+		LSPEnabled:  false,
 
 		DefaultEncoding: "utf-8",
 		DefaultEOL:      "\n",
@@ -173,6 +182,13 @@ func (s *Settings) normalize() {
 	case "", "zh-Hans", "en":
 	default:
 		s.Language = ""
+	}
+	if s.LSPServers != nil {
+		for lang, command := range s.LSPServers {
+			if strings.TrimSpace(command) == "" {
+				delete(s.LSPServers, lang)
+			}
+		}
 	}
 	if s.FontSize < 10 || s.FontSize > 28 {
 		s.FontSize = 13

@@ -111,6 +111,21 @@ func compileSearch(query string, opt searchOptions) (*compiledSearch, error) {
 	}
 	cs := &compiledSearch{query: query, opt: opt}
 	if opt.regex {
+		// A query with no regex metacharacters is just a literal. Running
+		// it through RE2 with (?i) costs ~40x more than the byte-scanning
+		// literal path on an ASCII haystack, so take the fast path when
+		// the semantics are identical. The caller's opt.regex stays set:
+		// only the scanning implementation changes.
+		if isRegexMetaFree(query) && (opt.caseSensitive || isASCII(query)) {
+			cs.lineSafe = true
+			if opt.caseSensitive {
+				cs.needle = query
+			} else {
+				cs.needle = asciiLower(query)
+				cs.asciiFold = true
+			}
+			return cs, nil
+		}
 		pat := "(?m)" + query
 		if !opt.caseSensitive {
 			pat = "(?m)(?i)" + query
@@ -137,6 +152,19 @@ func compileSearch(query string, opt searchOptions) (*compiledSearch, error) {
 	// case-insensitive expression, which RE2 matches by Unicode case.
 	cs.re = regexp.MustCompile("(?i)" + regexp.QuoteMeta(query))
 	return cs, nil
+}
+
+// isRegexMetaFree reports whether q contains none of the metacharacters
+// regexp.QuoteMeta escapes. Such a query is a literal string even when the
+// user asked for a regex search, so it can use the literal scan path.
+func isRegexMetaFree(q string) bool {
+	for i := 0; i < len(q); i++ {
+		switch q[i] {
+		case '\\', '.', '+', '*', '?', '(', ')', '|', '[', ']', '{', '}', '^', '$':
+			return false
+		}
+	}
+	return true
 }
 
 // regexLineSafe reports whether pat cannot match across a '\n' boundary and

@@ -737,3 +737,31 @@ func BenchmarkMemThemeAndTreeDepth(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkPseudoRegexFastPath shows what the M3 fast path buys: a regex
+// query with no metacharacters used to build (?m)(?i)query, which RE2 runs
+// as a Unicode automaton. It now uses the byte-scanning literal path.
+func BenchmarkPseudoRegexFastPath(b *testing.B) {
+	text := strings.Repeat("2026/11/25 [INFO] request processed status=200\n", 200_000) + "TARGETMARKER\n"
+	b.Run("regex-flag-meta-free", func(b *testing.B) {
+		cs, _ := compileSearch("TARGETMARKER", searchOptions{regex: true})
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = cs.scan(text, 10)
+		}
+	})
+	b.Run("plain-literal", func(b *testing.B) {
+		cs, _ := compileSearch("TARGETMARKER", searchOptions{})
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = cs.scan(text, 10)
+		}
+	})
+	b.Run("regex-flag-with-meta", func(b *testing.B) {
+		cs, _ := compileSearch("TARGETMARKER.*", searchOptions{regex: true})
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = cs.scan(text, 10)
+		}
+	})
+}

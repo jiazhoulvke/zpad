@@ -374,7 +374,9 @@ func TestScanCancelMatchesScanSemantics(t *testing.T) {
 // A regex search over a large text must stop when cancel closes instead of
 // running FindAllStringIndex over the whole buffer.
 func TestScanCancelStopsRegexOnLargeText(t *testing.T) {
-	cs, err := compileSearch("needle", searchOptions{regex: true})
+	// Use a real regex (with a metacharacter): a meta-free query now takes
+	// the literal fast path, whose cancellation is handled by scanSnapshot.
+	cs, err := compileSearch("needle.*", searchOptions{regex: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,5 +405,71 @@ func TestScanDocumentsRegexStopsWhenCancelled(t *testing.T) {
 	rows, _, _, _ := scanDocuments(inputs, "needle", searchOptions{regex: true}, cancel)
 	if len(rows) != 0 {
 		t.Fatalf("rows %d after a regex cancel, want 0", len(rows))
+	}
+}
+
+// A regex query with no metacharacters takes the literal fast path and
+// produces exactly the same matches as a plain literal query.
+func TestPseudoRegexUsesLiteralPath(t *testing.T) {
+	text := "Alpha alpha ALPHA\nneedle in haystack\n"
+	cases := []struct {
+		q   string
+		opt searchOptions
+	}{
+		{"needle", searchOptions{regex: true}},
+		{"needle", searchOptions{regex: true, caseSensitive: true}},
+		{"alpha", searchOptions{regex: true, wholeWord: true}},
+	}
+	for _, tc := range cases {
+		cs, err := compileSearch(tc.q, tc.opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cs.re != nil {
+			t.Fatalf("%q took the regexp path; meta-free queries must use the literal path", tc.q)
+		}
+		plainOpt := tc.opt
+		plainOpt.regex = false
+		want, err := scanText(text, tc.q, plainOpt, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := cs.scan(text, 100)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("pseudo-regex %q = %v, plain = %v", tc.q, got, want)
+		}
+	}
+}
+
+// A query with real metacharacters must stay on the regexp path.
+func TestPseudoRegexWithMetaStaysRegex(t *testing.T) {
+	for _, q := range []string{"needle.*", "a|b", "^foo", "[abc]", `a\.b`, "x+y", "a?b", "a{b}"} {
+		cs, err := compileSearch(q, searchOptions{regex: true})
+		if err != nil {
+			t.Fatalf("compile %q: %v", q, err)
+		}
+		if cs.re == nil {
+			t.Errorf("%q should stay on the regexp path", q)
+		}
+	}
+}
+
+// Non-ASCII meta-free queries still use RE2 for Unicode case folding, and
+// match the same way a plain non-ASCII query does.
+func TestPseudoRegexUnicodeFallback(t *testing.T) {
+	text := "Ärger äRGER ÄRGER\n"
+	cs, err := compileSearch("ärger", searchOptions{regex: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cs.re == nil {
+		t.Fatal("non-ASCII meta-free query should keep RE2")
+	}
+	plain, err := scanText(text, "ärger", searchOptions{}, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cs.scan(text, 100); !reflect.DeepEqual(got, plain) {
+		t.Fatalf("pseudo-regex unicode = %v, plain = %v", got, plain)
 	}
 }

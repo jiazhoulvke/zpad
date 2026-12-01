@@ -632,10 +632,21 @@ func splitPreview(h searchHit) (string, string, string) {
 // openSearchPanel shows the panel, focused. Nothing is searched until the
 // user asks, with Enter or the search button.
 func (a *App) openSearchPanel() {
+	a.openSearchPanelScope(false)
+}
+
+// openSearchPanelOpenFiles shows the panel restricted to the documents
+// open in either pane, the original ZPad behaviour.
+func (a *App) openSearchPanelOpenFiles() {
+	a.openSearchPanelScope(true)
+}
+
+func (a *App) openSearchPanelScope(openFilesOnly bool) {
 	if a.showSettings || a.aboutOpen || a.renameOpen || a.snippetsOpen ||
 		a.snippetEditOpen || a.groupEditOpen || a.diffOpen {
 		return
 	}
+	a.searchOpenFilesOnly = openFilesOnly
 	a.searchOpen = true
 	a.searchFocus = true
 	a.update()
@@ -800,7 +811,9 @@ func (a *App) startSearch() {
 	a.searchFiles = 0
 	a.searchSel = -1
 	run := func() {
-		inputs = a.addWorkspaceInputs(inputs, open, cancel)
+		if !a.searchOpenFilesOnly {
+			inputs = a.addWorkspaceInputs(inputs, open, cancel)
+		}
 		rows, files, err, truncated := scanDocuments(inputs, query, opt, cancel)
 		a.onUI(func() {
 			if gen != a.searchGen {

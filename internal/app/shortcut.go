@@ -23,6 +23,7 @@ const (
 	shortcutToggleSidebar   shortcutAction = "toggleSidebar"
 	shortcutToggleSplit     shortcutAction = "toggleSplit"
 	shortcutSearchOpenFiles shortcutAction = "searchOpenFiles"
+	shortcutSearchOpenDocs  shortcutAction = "searchOpenDocs"
 	shortcutNavigateBack    shortcutAction = "navigateBack"
 	shortcutNavigateForward shortcutAction = "navigateForward"
 	shortcutLSPReferences   shortcutAction = "lspReferences"
@@ -127,6 +128,14 @@ func init() {
 			},
 		},
 		{
+			id:    shortcutSearchOpenDocs,
+			def:   "CmdOrCtrl+Alt+F",
+			scope: shortcutApp,
+			run: func(a *App, _ *Tab) {
+				a.openSearchPanelOpenFiles()
+			},
+		},
+		{
 			id:    shortcutLSPReferences,
 			def:   "Shift+F12",
 			scope: shortcutApp,
@@ -225,6 +234,8 @@ func (d shortcutDef) title() string {
 	case shortcutToggleSplit:
 		return locales.ToggleSplit()
 	case shortcutSearchOpenFiles:
+		return locales.SearchInOpenFiles()
+	case shortcutSearchOpenDocs:
 		return locales.SearchInOpenFiles()
 	case shortcutNavigateBack:
 		return locales.NavigateBack()

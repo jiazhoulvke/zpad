@@ -260,21 +260,24 @@ type App struct {
 	// the rows it shows, and the scan on its way. searchGen says which scan
 	// is current, so an older one's results are ignored; searchCancel stops
 	// one early.
-	searchOpen      bool
-	searchFocus     bool
-	searchQuery     string
-	searchCase      bool
-	searchWord      bool
-	searchRegex     bool
-	searchRows      []searchRow
-	searchFiles     int
-	searchSel       int
-	searchList      ui.ListState
-	searchBusy      bool
-	searchErr       string
-	searchTruncated bool
-	searchGen       uint64
-	searchCancel    chan struct{}
+	searchOpen bool
+	// searchOpenFilesOnly narrows the panel to the documents open in
+	// either pane, as ZPad did before workspace search was added.
+	searchOpenFilesOnly bool
+	searchFocus         bool
+	searchQuery         string
+	searchCase          bool
+	searchWord          bool
+	searchRegex         bool
+	searchRows          []searchRow
+	searchFiles         int
+	searchSel           int
+	searchList          ui.ListState
+	searchBusy          bool
+	searchErr           string
+	searchTruncated     bool
+	searchGen           uint64
+	searchCancel        chan struct{}
 	// searchRanFor and searchRanOptions are what the rows stand for: a
 	// query and toggles edited since then need Enter (or the search
 	// button) before the panel can jump to a result.

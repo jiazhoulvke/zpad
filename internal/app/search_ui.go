@@ -46,7 +46,7 @@ func (a *App) searchField(c *ui.Context, t *ui.Theme) {
 		var in ui.Element
 		field.Children(func() {
 			label := locales.SearchOpenFilesLabel()
-			if a.root != "" {
+			if a.root != "" && !a.searchOpenFilesOnly {
 				label = locales.SearchWorkspaceLabel()
 			}
 			in = ui.TextInputBase(c, &a.searchQuery).Grow(1).

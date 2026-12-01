@@ -58,6 +58,7 @@ macOS 使用 `⌘`（Command），Windows / Linux 使用 `Ctrl`；`⌃` 表示 m
 | 切换侧栏 | `⌘B` | `Ctrl+B` |
 | 切换分屏 | `⌘\` | `Ctrl+\` |
 | 在工作区中搜索 | `⌘⇧F` | `Ctrl+Shift+F` |
+| 在已打开文件中搜索 | `⌘⌥F` | `Ctrl+Alt+F` |
 | 插入代码片段 | `⌘⇧J` | `Ctrl+Shift+J` |
 | 切换 Markdown 预览 | `⌘⇧V` | `Ctrl+Shift+V` |
 | 返回源码（Markdown 预览中） | `Esc` | `Esc` |

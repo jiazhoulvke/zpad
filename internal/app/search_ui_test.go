@@ -429,3 +429,44 @@ func TestWorkspaceSearchFindsUnopenedFile(t *testing.T) {
 		t.Fatalf("the hit did not land on line 2; tab %v", tab)
 	}
 }
+
+// Ctrl+Alt+F reopens the panel restricted to documents already open:
+// workspace files must not be scanned in that mode.
+func TestSearchOpenFilesOnlyScope(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "workspace.go")
+	if err := os.WriteFile(path, []byte("needle in workspace\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := New(settings.Default(), dir)
+	a.root = dir
+	a.addDocument(docAt(filepath.Join(dir, "open.go"), "needle in open doc\n"))
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+
+	a.openSearchPanelOpenFiles()
+	tt.Frame()
+	if !a.searchOpenFilesOnly {
+		t.Fatal("scope flag not set")
+	}
+	if !tt.HasText(locales.SearchOpenFilesLabel()) {
+		t.Fatalf("placeholder not in open-files mode; texts %q", tt.Texts())
+	}
+	tt.Type("needle")
+	tt.Frame()
+	runSearch(t, a, tt)
+	for _, row := range a.searchRows {
+		if strings.Contains(row.path, "workspace.go") {
+			t.Fatal("workspace file appeared in open-files-only search")
+		}
+	}
+	foundOpen := false
+	for _, row := range a.searchRows {
+		if strings.Contains(row.path, "open.go") {
+			foundOpen = true
+		}
+	}
+	if !foundOpen {
+		t.Fatal("open document not found")
+	}
+}

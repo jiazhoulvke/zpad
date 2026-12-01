@@ -1,9 +1,11 @@
 package app
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/helloxz/zpad/internal/settings"
 )
@@ -333,5 +335,73 @@ func TestPruneSearchDocumentRunsWhileClosed(t *testing.T) {
 		if !row.header && row.hit.doc == aDoc {
 			t.Fatal("a closed document still has a result")
 		}
+	}
+}
+
+// scanCancel must produce exactly the same matches as the plain scan for
+// every regex shape, including whole-word filtering and empty matches.
+func TestScanCancelMatchesScanSemantics(t *testing.T) {
+	cases := []struct {
+		text string
+		q    string
+		opt  searchOptions
+	}{
+		{"alpha beta alpha", "alpha", searchOptions{}},
+		{"alpha beta alpha", "alpha", searchOptions{wholeWord: true}},
+		{"aXa aXa", "a.a", searchOptions{regex: true}},
+		{"aXa aXa", "a.a", searchOptions{regex: true, wholeWord: true}},
+		{"aaa", "a*", searchOptions{regex: true}}, // empty matches
+		{"foo\nbar\nfoo", "foo", searchOptions{}},
+		{"Ärger äRGER", "ärger", searchOptions{regex: true}},
+		{"one two one", "one", searchOptions{caseSensitive: true}},
+	}
+	for _, tc := range cases {
+		cs, err := compileSearch(tc.q, tc.opt)
+		if err != nil {
+			t.Fatalf("compile %q: %v", tc.q, err)
+		}
+		want := cs.scan(tc.text, 100)
+		got, cancelled := cs.scanCancel(tc.text, 100, make(chan struct{}))
+		if cancelled {
+			t.Fatalf("unexpected cancel for %q", tc.q)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("scanCancel(%q) = %v, want %v", tc.q, got, want)
+		}
+	}
+}
+
+// A regex search over a large text must stop when cancel closes instead of
+// running FindAllStringIndex over the whole buffer.
+func TestScanCancelStopsRegexOnLargeText(t *testing.T) {
+	cs, err := compileSearch("needle", searchOptions{regex: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Repeat("no match here\n", 200_000)
+	cancel := make(chan struct{})
+	close(cancel)
+	start := time.Now()
+	got, cancelled := cs.scanCancel(text, 10, cancel)
+	if !cancelled {
+		t.Fatal("closed cancel did not stop the regex scan")
+	}
+	if len(got) != 0 {
+		t.Fatalf("matches after cancel: %v", got)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("cancel took %v, expected a prompt stop", elapsed)
+	}
+}
+
+// scanDocuments with a cancelled context returns no rows for a regex query.
+func TestScanDocumentsRegexStopsWhenCancelled(t *testing.T) {
+	doc := docAt("/tmp/a.txt", strings.Repeat("needle\n", 100_000))
+	inputs := []searchInput{{doc: doc, snap: doc.Buffer.Snapshot()}}
+	cancel := make(chan struct{})
+	close(cancel)
+	rows, _, _, _ := scanDocuments(inputs, "needle", searchOptions{regex: true}, cancel)
+	if len(rows) != 0 {
+		t.Fatalf("rows %d after a regex cancel, want 0", len(rows))
 	}
 }

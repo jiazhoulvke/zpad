@@ -201,6 +201,102 @@ func (cs *compiledSearch) scan(text string, limit int) []textMatch {
 	return plainMatches(text, cs.query, cs.needle, cs.opt.wholeWord, limit, strings.Index)
 }
 
+// scanCancel is scan with a cancellation check. The regexp path is the only
+// one that needs it: FindAllStringIndex runs a whole text before returning,
+// which on a large file can keep a stale search alive after the user has
+// started a new one. The literal paths are already chunked by scanSnapshot
+// or bounded by strings.Index.
+//
+// The cancelled flag reports that the caller stopped early; matches found
+// before the cancel are still returned. The match semantics are identical
+// to scan: no overlapping or empty matches, whole-word filtering applied,
+// at most limit accepted matches.
+func (cs *compiledSearch) scanCancel(text string, limit int, cancel <-chan struct{}) ([]textMatch, bool) {
+	if cs.re == nil || cancel == nil {
+		return cs.scan(text, limit), false
+	}
+	if cs.query == "" || limit <= 0 {
+		return nil, false
+	}
+
+	// A guaranteed literal prefix lets us jump between candidate positions
+	// with strings.Index (SIMD) and check cancel between them, as ripgrep
+	// does with memchr before running the regex.
+	prefix, complete := cs.re.LiteralPrefix()
+	prefix = strings.TrimPrefix(prefix, "(?m)")
+	prefix = strings.TrimPrefix(prefix, "(?i)")
+	if prefix == "" {
+		// Without a prefix there is nothing to jump to; check cancel before
+		// each match and stop as soon as one is found.
+		var out []textMatch
+		from := 0
+		for from <= len(text) {
+			if cancelled(cancel) {
+				return out, true
+			}
+			m := cs.re.FindStringIndex(text[from:])
+			if m == nil {
+				return out, false
+			}
+			a, b := from+m[0], from+m[1]
+			from = b
+			if a == b {
+				if from == len(text) {
+					return out, false
+				}
+				from++
+				continue
+			}
+			if cs.opt.wholeWord && !wholeWordAt(text, a, b) {
+				continue
+			}
+			out = append(out, textMatch{a, b})
+			if len(out) >= limit {
+				return out, false
+			}
+		}
+		return out, false
+	}
+
+	var out []textMatch
+	from := 0
+	checks := 0
+	for from <= len(text) {
+		if checks++; checks&63 == 0 && cancelled(cancel) {
+			return out, true
+		}
+		i := strings.Index(text[from:], prefix)
+		if i < 0 {
+			return out, false
+		}
+		start := from + i
+		m := cs.re.FindStringIndex(text[start:])
+		if m == nil {
+			from = start + len(prefix)
+			continue
+		}
+		a, b := start+m[0], start+m[1]
+		from = b
+		if a == b {
+			if from == len(text) {
+				return out, false
+			}
+			from++
+			continue
+		}
+		if cs.opt.wholeWord && !wholeWordAt(text, a, b) {
+			continue
+		}
+		out = append(out, textMatch{a, b})
+		// When the prefix is the whole pattern, strings.Index already found
+		// every match; the regexp adds nothing.
+		if len(out) >= limit || complete {
+			return out, false
+		}
+	}
+	return out, false
+}
+
 // scanSnapshot scans line-bounded slices directly from snap's 4 KB rope chunks
 // without materializing snap.String(), keeping only the trailing partial line
 // across chunk boundaries in carry.
@@ -488,11 +584,19 @@ func scanDocuments(inputs []searchInput, query string, opt searchOptions, cancel
 					return rows, files, nil, truncated
 				}
 			} else {
-				matches = cs.scan(in.snap.String(), remaining+1)
+				var wasCancelled bool
+				matches, wasCancelled = cs.scanCancel(in.snap.String(), remaining+1, cancel)
+				if wasCancelled {
+					return rows, files, nil, truncated
+				}
 			}
 			hitOf = func(m textMatch) searchHit { return makeHit(in.doc, in.snap, m) }
 		} else {
-			matches = cs.scan(in.text, remaining+1)
+			var wasCancelled bool
+			matches, wasCancelled = cs.scanCancel(in.text, remaining+1, cancel)
+			if wasCancelled {
+				return rows, files, nil, truncated
+			}
 			hitOf = func(m textMatch) searchHit { return makeTextHit(in.path, in.text, m) }
 		}
 		if len(matches) == 0 {

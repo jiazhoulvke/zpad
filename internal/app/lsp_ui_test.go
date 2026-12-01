@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -363,5 +364,36 @@ func TestLspLanguageBadgeShowsCommand(t *testing.T) {
 	a.lspMgr.Reconfigure(a.root, true, map[string]string{"go": `D:\tools\gopls.exe -mode=stdio`})
 	if got := a.lspMgr.Statuses()[0].Command; got != `D:\tools\gopls.exe -mode=stdio` {
 		t.Fatalf("command = %q", got)
+	}
+}
+
+func TestLspStatusMenuUsesSubmenuForCommand(t *testing.T) {
+	cmd := `D:	ools\my-server.exe --flag`
+	st := settings.Default()
+	st.LSPEnabled = true
+	st.LSPServers = map[string]string{"go": cmd}
+	a := New(st, t.TempDir())
+	a.root = t.TempDir()
+	a.configureLSPManager()
+	t.Cleanup(func() { a.lspMgr.CloseAll() })
+	a.addDocument(docAt(filepath.Join(a.root, "a.go"), "package main\n"))
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+
+	if err := tt.Click(locales.LspStatus()); err != nil {
+		t.Fatalf("click LSP status: %v", err)
+	}
+	tt.Frame()
+	// The command lives in a submenu, so the top-level label is short and
+	// never shows a truncated "..." version of the command line.
+	texts := strings.Join(tt.Texts(), "\n")
+	if strings.Contains(texts, "— 运行中...") || strings.Contains(texts, "— 未运行...") {
+		t.Fatalf("top-level menu still truncates the command: %s", texts)
+	}
+	if !strings.Contains(texts, "go —") {
+		t.Fatalf("no language status row: %s", texts)
+	}
+	if got := a.lspMgr.Statuses()[0].Command; got != cmd {
+		t.Fatalf("command = %q, want %q", got, cmd)
 	}
 }

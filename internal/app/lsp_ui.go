@@ -496,8 +496,13 @@ func (a *App) lspStatusButton(c *ui.Context, t *ui.Theme) {
 			} else if s.Error != "" {
 				state = locales.LspStatusError() + ": " + s.Error
 			}
-			item := m.Item(s.Language + " — " + state + "\n" + s.Command)
-			item.Disabled(true)
+			command, errText := s.Command, s.Error
+			m.Submenu(s.Language+" — "+state, func(mm *ui.Menu) {
+				mm.Item(command).Disabled(true)
+				if errText != "" {
+					mm.Item(errText).Disabled(true)
+				}
+			})
 		}
 		m.Separator()
 		for _, s := range statuses {

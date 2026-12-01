@@ -1,136 +1,144 @@
-# 搜索算法优化开发方案（优先 1 + 5）
+# 搜索算法优化开发方案
 
-本文是针对 `internal/app/search.go` 调研结果（`docs/16-search-research.md` 的结论，
-见对话记录）的实施计划。目标：在不改变搜索语义与结果顺序的前提下，提升大工作区
-搜索的吞吐与响应性。本次只实现：**1. 多文件并行扫描**、**5. 正则路径可取消**。
+本文是针对 `internal/app/search.go` 调研结果的实施计划。目标：在不改变搜索语义与
+结果顺序的前提下，提升大工作区搜索的吞吐与响应性。
+
+## 里程碑与状态
+
+| 里程碑 | 内容 | 状态 |
+| --- | --- | --- |
+| M1 | 正则路径可取消 | 已完成（`dc3aff3` + `63f760f`）|
+| M3 | 伪正则字面量快速路径 | 待做，**优先级最高** |
+| M2 | 多文件并行扫描 | 待做 |
 
 ## 目标与非目标
 
 ### 目标
-- 工作区文件数较多时，扫描吞吐显著提升（利用多核）。
-- 正则搜索在超大文件上也能被新查询及时取消，不阻塞 UI。
+- 正则搜索在超大文件上能被新查询及时取消，不阻塞 UI。（M1）
+- 伪正则查询享受字面量 SIMD 跳步，吞吐提升一个数量级。（M3）
+- 工作区文件数较多时，利用多核提升吞吐。（M2）
 - 结果顺序、上限、去重、错误行为与当前实现完全一致。
 
-### 非目标（本次不做）
-- 2：整篇 UTF-8 物化的分块替代（收益中等、复杂度高，留给后续量化后再定）。
-- 4：Unicode 大小写路径的 ASCII 前缀跳步（收益依查询而定，后续量化）。
-- 3：`plainMatches` 的密集匹配优化（当前稀疏场景已足够）。
+### 非目标
+- 整篇 UTF-8 物化的分块替代（收益中等、复杂度高，量化后再定）。
+- Unicode 大小写路径的 ASCII 前缀跳步（M3 已覆盖最常见的纯 ASCII 场景）。
+- `plainMatches` 的密集匹配优化（当前稀疏场景已足够）。
+
+## M1 实测结论（重要）
+
+M1 只解决"可取消"，**不提升吞吐**：同一 `(?m)(?i)` 正则扫 9MB，优化前后均约 195ms
+（噪声范围内）。实测暴露了更大的机会：正则模式下做不区分大小写的纯 ASCII 查询
+走 `(?i)` Unicode 自动机约 195ms，而字面量模式 `indexFoldASCII` 仅约 5ms，
+**相差 40 倍**。这是 M3 要解决的。
 
 ## 现状关键事实（已核实代码）
 
-- `scanDocuments`（search.go:459）对 `inputs` **串行**循环，每个输入调用 `cs.scan` /
-  `cs.scanSnapshot`，顺序 append 结果行。调用点：`startSearch` 的 goroutine
-  （search.go:817）、基准测试（mem_bench_test.go:472/694/713）、单测（search_test.go:254/283）。
-- `scanDocuments` 的语义：
-  - 每文件上限 `searchMaxPerFile`，全局上限 `searchMaxTotal`；截断时 `truncated=true`。
-  - 达到全局上限后不再处理后续输入（但会把 `truncated` 置真）。
-  - 结果按输入顺序分组（header + hits）；顺序必须稳定，不能按完成顺序。
-  - `cancel` 关闭后返回已收集的结果，不再继续。
-- 正则路径：`cs.scan` 使用 `re.FindAllStringIndex(text, limit)`（search.go:182），
-  **一次性跑完整个文件**，期间不检查 `cancel`。这是响应性缺口。
-- 非正则路径：`scanSnapshot` 每 64 个 chunk 检查一次 cancel（search.go:225），已可取消。
-- 测试：`TestScanDocumentsCapsMatches`、`TestScanDocumentsStopsWhenCancelled`、
-  `TestSearchScansEachOpenDocumentOnce`、`TestSearchGroupsByDocument` 以及基准
-  `BenchmarkMemSearch10MBASCIIFold` / `BenchmarkMemSearch20DocsUnicode` 覆盖当前行为。
+- `scanDocuments`（search.go:505）对 `inputs` **串行**循环，顺序 append 结果行。
+  调用点：`startSearch` 的 goroutine（search.go:817）、基准测试、单测。
+- `scanDocuments` 语义：每文件上限 `searchMaxPerFile`，全局上限 `searchMaxTotal`；
+  达到全局上限后不再处理后续输入（置 `truncated=true`）；结果按输入顺序分组；
+  `cancel` 关闭后返回已收集结果。
+- 正则路径：`cs.scan` 用 `re.FindAllStringIndex(text, limit)`（search.go:182）。
+- 非正则路径：`scanSnapshot` 每 64 个 chunk 检查 cancel（search.go:225），已可取消。
+- `regexp.QuoteMeta` 的元字符集合（Go 源码已核实）：`\.+*?()|[]{}^$`。
 
-## 实现步骤
+---
 
-### M1 — 正则路径可取消（先做，风险最低）
+## M1 — 正则路径可取消（已完成）
 
-改动文件：`internal/app/search.go`、新增单测。
+1. `compiledSearch.scanCancel(text, limit, cancel)`：用 `FindAllStringIndex` 收集匹配，
+   调用前检查 cancel，每 64 个匹配再检查；取消返回已收集结果与 `cancelled=true`。
+2. `scanDocuments` 的正则路径（打开文档、磁盘输入）改走 `scanCancel`。
+3. `scanText` 保持原签名与语义。
+4. 测试：语义等价、大文本快速取消、`scanDocuments` 正则取消，均通过。
+5. 实测：吞吐与原实现 parity（~195ms/9MB）；收益在响应性，不在速度。
 
-1. 给 `compiledSearch` 的扫描入口增加 cancel 感知的变体：
+---
+
+## M3 — 伪正则字面量快速路径（待做，优先级最高）
+
+**问题**：用户勾选"正则"后，输入不含任何正则元字符的查询（如 `TARGETMARKER`、
+`needle`），`compileSearch` 仍构造 `(?m)(?i)query`。Go RE2 的 `(?i)` 启用 Unicode
+大小写折叠，对 9MB 文本约 195ms；普通模式 `indexFoldASCII` 约 5ms。
+
+**思路**：regex 模式下若查询是"伪正则"（不含元字符），走字面量路径而非 RE2 自动机。
+
+改动文件：`internal/app/search.go`、新增单测与基准。
+
+1. 在 `compileSearch` 的 `opt.regex` 分支开头加判断：
    ```go
-   func (cs *compiledSearch) scanCancel(text string, limit int, cancel <-chan struct{}) (matches []textMatch, cancelled bool)
-   ```
-   - 仅当 `cs.re != nil` 时走新逻辑；其它分支复用 `cs.scan`。
-   - 用 `re.FindStringIndex(text[from:])` 循环代替 `FindAllStringIndex`：
-     每找到一次匹配追加（含 `wholeWordAt` 过滤），`from = 匹配末尾`；
-     每处理 N 个匹配（如 64）或每扫描约 64KB 检查一次 `cancel`。
-   - 取消时返回已找到的 matches 与 `cancelled=true`。
-   - 保持与 `FindAllStringIndex` 相同的语义：不重叠、跳过空匹配、应用 `wholeWord`。
-2. `scanDocuments` 中：
-   - 打开文档且 `!cs.lineSafe` → `cs.scanCancel(in.snap.String(), remaining+1, cancel)`；
-   - 磁盘输入（`in.doc == nil`）→ 同样 `scanCancel(in.text, ...)`；
-   - 返回 `cancelled` 时立即返回当前已收集结果。
-3. `scanText`（纯函数测试用）保持原签名不变，内部仍调 `cs.scan`，避免影响现有测试与基准。
-4. 测试：
-   - `TestScanCancelRegexLargeText`：大文本 + 正则 + 已关闭的 cancel → 零结果、快速返回。
-   - `TestScanCancelRegexKeepsSemantics`：同样输入用 `scanText` 与 `scanCancel(nil)`，结果逐项相等（覆盖普通、wholeWord、空匹配跳过）。
-   - `TestScanDocumentsStopsWhenCancelled` 增加正则查询变体，确认取消时零结果。
-
-验收：正则路径可在取消后及时退出；结果语义与非取消路径完全一致；现有测试与基准通过。
-
-### M2 — 多文件并行扫描
-
-改动文件：`internal/app/search.go`、新增单测、基准。
-
-1. 把每个输入扫成一个独立结果：
-   ```go
-   type inputResult struct {
-       index    int
-       matches  []textMatch
-       files    int
-       truncated bool
-       err      error
-       cancelled bool
+   func isRegexMetaFree(q string) bool {
+       for i := 0; i < len(q); i++ {
+           switch q[i] {
+           case '\\', '.', '+', '*', '?', '(', ')', '|', '[', ']', '{', '}', '^', '$':
+               return false
+           }
+       }
+       return true
    }
    ```
-   - 抽出 `scanInput(cs, in, remaining, cancel) inputResult`，封装当前循环体里的
-     “选 scan / scanSnapshot / hitOf” 之外的纯匹配部分（hitOf 用于生成 rows，放到汇总阶段）。
-   - 注意 `carry` 是跨输入的优化（复用缓冲），并行后每个输入独立持有，收益损失很小，
-     改为每个 worker 自己 `var carry []byte`。
-2. 并行调度：
-   - 用 `runtime.GOMAXPROCS(0)` 限制 worker 数，最多 8，最少 1；
-     输入数 < 2 时直接串行，避免 goroutine 开销。
-   - 用 `sync.WaitGroup` + 带缓冲的 results channel（容量 `len(inputs)`），
-     每个 worker 处理一个输入；worker 从 `atomic` 计数器领任务，或简单按索引分片。
-   - **上限语义**：并行会同时扫描多个输入，可能超过 `searchMaxTotal`。汇总阶段按
-     `index` 顺序取每个输入的结果，逐个累加到 `total`；一旦 `total >= searchMaxTotal`，
-     不再添加该输入及之后输入的命中，并置 `truncated=true`。这样结果与串行实现一致
-     （顺序、上限、截断标志都相同），只是提前做了一些无用扫描——可接受。
-   - 取消：worker 开始前与扫描中检查 `cancel`（M1 已让正则可取消）；汇总阶段也检查，
-     立即返回已收集结果。
-3. 汇总阶段按 `index` 排序（channel 收集后 `sort.Slice`）再生成 `rows`：
-   - 每个输入：header + hits，`hitOf`（`makeHit` / `makeTextHit`）在此阶段调用，
-     使用 `in.snap` / `in.text`。
-4. 测试：
-   - `TestScanDocumentsParallelMatchesSerial`：构造 20 个输入（含重复文件名、不同内容），
-     分别用并行实现与“强制串行的参考实现”比较 rows/files/truncated 完全一致。
-     为便于测试，把并行调度封装为 `scanDocumentsWith(workers int, ...)`，
-     `workers=1` 即串行参考；对外 `scanDocuments` 用默认 worker 数。
-   - `TestScanDocumentsParallelCancel`：并行扫描中关闭 cancel，确认快速返回且无 goroutine 泄漏
-     （用 `runtime.NumGoroutine` 粗略检查，或用 `-race` + waitgroup）。
-   - 保留 `TestScanDocumentsCapsMatches` / `TestScanDocumentsStopsWhenCancelled` 不改动。
-5. 基准：
-   - 新增 `BenchmarkMemSearchManyFiles`：几十个小文件 vs 当前串行，对比 ns/op。
-   - 现有 `BenchmarkMemSearch10MBASCIIFold`（单输入）预期不变（走串行快路径）。
+   元字符集合与 `regexp.QuoteMeta` 完全一致。
+2. 若 `isRegexMetaFree(query)` 为真：
+   - 区分大小写 → `cs.needle = query`，`cs.re = nil`；
+   - ASCII 且不区分大小写 → `cs.needle = asciiLower(query)`，`cs.asciiFold = true`，`cs.re = nil`；
+   - 非 ASCII → 保留 RE2，用 `regexp.MustCompile("(?i)" + regexp.QuoteMeta(query))`；
+   - `cs.lineSafe = !strings.ContainsRune(query, '\n')`，维持与原行为一致。
+3. 保留 `cs.query` 与 `opt.regex` 原值，仅改变底层扫描实现——对调用方透明。
+4. 语义核对：
+   - `wholeWord` 由 `plainMatches` 统一处理，与正则路径的 `wholeWordAt` 一致；
+   - 不区分大小写的 ASCII 用 `indexFoldASCII`，与 `(?i)` 在 ASCII 范围等价；
+   - 非 ASCII 仍走 RE2，语义不变。
+5. 测试：
+   - `TestPseudoRegexUsesLiteralPath`：`regex:true` 的 `TARGETMARKER` 断言
+     `cs.re == nil && cs.asciiFold`，结果与 `regex:false` 逐项一致。
+   - `TestPseudoRegexWithMetaStaysRegex`：含元字符时仍 `cs.re != nil`。
+   - `TestPseudoRegexUnicodeFallback`：非 ASCII 伪正则正确匹配大小写变体。
+6. 基准：
+   - `BenchmarkPseudoRegexFastPath`：9MB、`regex:true` 纯 ASCII 查询，
+     目标从 ~195ms 降到 ~5ms。
 
-验收：多文件场景吞吐提升；结果与串行实现逐项一致；`-race` 无警告；现有测试通过。
+验收：伪正则走字面量快路径，结果与原正则模式逐项一致；含元字符的正则不受影响；
+基准提升一个数量级以上。
+
+---
+
+## M2 — 多文件并行扫描（待做）
+
+1. 抽出 `scanInput(cs, in, remaining, cancel) inputResult`，封装纯匹配部分。
+2. 并行调度：worker 数 `min(GOMAXPROCS, 8)`，输入 < 2 走串行。
+3. **关键**：汇总阶段按输入 `index` 排序、按原顺序累加到全局上限——保证结果顺序、
+   file 数、截断标志与串行实现完全一致。
+4. `carry` 改为每 worker 独立。
+5. 测试：`scanDocumentsWith(workers int, ...)`，`workers=1` 作串行参考做一致性对比；
+   取消测试；`-race` 无警告。
+6. 基准：`BenchmarkMemSearchManyFiles`。
+
+验收：多文件吞吐提升；结果与串行逐项一致；无数据竞争。
+
+---
 
 ## 风险与对策
 
 | 风险 | 对策 |
 | --- | --- |
-| 并行改变结果顺序 | 汇总按 `index` 排序；上限语义在汇总阶段按原顺序累加 |
-| 并行提前扫描造成额外 CPU | 每文件上限仍生效；worker 数封顶 8；输入 < 2 走串行 |
-| 并行下 cancel 不生效 | worker 与汇总阶段均检查；M1 已让正则可取消 |
-| `editor.Snapshot` 跨 goroutine 使用 | `Buffer.Snapshot()` 本身线程安全（代码注释明确），只读；每个 worker 用自己那份 |
-| `carry` 复用丢失 | 改为每 worker 独立 `var carry []byte`，语义不变，性能影响很小 |
-| 基准波动 | 用 `benchtime` 多次运行取稳定值；单输入基准作为对照 |
+| 伪正则改变语义 | 元字符集合与 `QuoteMeta` 一致；ASCII 折叠等价；非 ASCII 仍走 RE2；逐项对比测试 |
+| 并行改变结果顺序 | 汇总按 `index` 排序；上限按原顺序累加 |
+| 并行做无用功 | 每文件上限仍生效；worker 封顶 8；少输入走串行 |
+| 并行下 cancel 不生效 | worker 与汇总均检查；M1 已让正则可取消 |
+| `editor.Snapshot` 跨 goroutine | `Buffer.Snapshot()` 只读且线程安全；每 worker 独立持有 |
+| 基准波动 | 多次运行取稳定值；单输入基准作对照 |
 
 ## 关键文件清单
 
 | 文件 | 改动 |
 | --- | --- |
-| `internal/app/search.go` | `scanCancel`、并行调度、汇总逻辑 |
-| `internal/app/search_test.go` | 语义等价、取消、上限、并行/串行一致性测试 |
-| `internal/app/mem_bench_test.go` | 多文件并行基准 |
+| `internal/app/search.go` | `scanCancel`（已完成）、伪正则快路径、并行调度与汇总 |
+| `internal/app/search_test.go` | 语义等价、取消、上限、并行/串行一致性、伪正则测试 |
+| `internal/app/mem_bench_test.go` | 多文件并行基准、伪正则快路径基准 |
 
 ## 实施顺序
 
-1. M1：正则可取消 + 测试（可独立提交、独立验证）
-2. M2：并行扫描 + 一致性测试 + 基准（在 M1 之上提交）
-3. 全量验证：`go test ./...`、`go vet ./...`、`go test -race ./internal/app`、基准对比
-
-两步都完成后，再评估是否值得做非目标里的 2 / 4。
+1. ~~M1：正则可取消~~（已完成）
+2. **M3：伪正则字面量快速路径**（收益最大，优先做）
+3. M2：多文件并行扫描
+4. 全量验证：`go test ./...`、`go vet ./...`、`go test -race ./internal/app`、基准对比

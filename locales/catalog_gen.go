@@ -726,21 +726,21 @@ func (msgs Messages) ReplaceEllipsis() string {
 	return Catalog.Format(msgs.locale, "replaceEllipsis", nil)
 }
 
-// SearchInOpenFiles says "Search in Open Files"
+// SearchInOpenFiles says "Search"
 // in the language the app shows.
 func SearchInOpenFiles() string { return In(i18n.Locale()).SearchInOpenFiles() }
 
-// SearchInOpenFiles says "Search in Open Files"
+// SearchInOpenFiles says "Search"
 // in the language of msgs.
 func (msgs Messages) SearchInOpenFiles() string {
 	return Catalog.Format(msgs.locale, "searchInOpenFiles", nil)
 }
 
-// SearchInOpenFilesEllipsis says "Search in Open Files…"
+// SearchInOpenFilesEllipsis says "Search…"
 // in the language the app shows.
 func SearchInOpenFilesEllipsis() string { return In(i18n.Locale()).SearchInOpenFilesEllipsis() }
 
-// SearchInOpenFilesEllipsis says "Search in Open Files…"
+// SearchInOpenFilesEllipsis says "Search…"
 // in the language of msgs.
 func (msgs Messages) SearchInOpenFilesEllipsis() string {
 	return Catalog.Format(msgs.locale, "searchInOpenFilesEllipsis", nil)

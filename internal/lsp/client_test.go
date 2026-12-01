@@ -225,3 +225,52 @@ func TestGoplsInitialize(t *testing.T) {
 	_ = json.Valid
 	_ = io.Discard
 }
+
+// Reconfiguring must not orphan a running server: the same Manager keeps
+// its clients unless the command or workspace actually changed.
+func TestManagerReconfigureKeepsUnchangedClient(t *testing.T) {
+	exe := mockServerScript(t)
+	m := NewManager(t.TempDir(), true, map[string]string{"go": exe})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	client := m.ClientFor(ctx, "go")
+	if client == nil {
+		t.Fatal("no client")
+	}
+	m.Reconfigure(m.root, true, map[string]string{"go": exe})
+	if got := m.ClientFor(ctx, "go"); got != client {
+		t.Fatal("reconfigure with unchanged settings replaced the client")
+	}
+	m.Reconfigure(m.root, true, map[string]string{"go": "different-command"})
+	if m.ClientFor(ctx, "go") != nil {
+		t.Fatal("reconfigure with a changed command kept the old client")
+	}
+	m.CloseAll()
+}
+
+// A stale document snapshot must not overwrite a newer one even when its
+// goroutine finishes later.
+func TestDocumentsChangeLatestDropsStale(t *testing.T) {
+	exe := mockServerScript(t)
+	client := NewClient("go", t.TempDir(), exe)
+	if err := client.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	d := NewDocuments(client)
+	ctx := context.Background()
+	path := "/tmp/test.go"
+	if err := d.Open(ctx, path, "go", "v1"); err != nil {
+		t.Fatal(err)
+	}
+	// Generation 2 arrives first with the newest text, then a stale 1.
+	if err := d.ChangeLatest(ctx, path, "v3", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ChangeLatest(ctx, path, "v2", 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.Version(path); got != 2 {
+		t.Fatalf("version = %d, want 2 (stale change must be dropped)", got)
+	}
+}

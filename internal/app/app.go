@@ -281,12 +281,18 @@ type App struct {
 	searchRanFor     string
 	searchRanOptions searchOptions
 
+	// lspSyncedText remembers the last text handed to a language server,
+	// so a frame only starts a sync goroutine when the buffer really changed.
+	lspSyncedText map[string]string
+	lspSyncGen    map[string]uint64
+
 	// lspMgr owns the language servers configured by the user. It is nil
 	// until Prepare, and off unless the user enables it.
 	lspMgr *lsp.Manager
 
 	// The symbol reference panel, filled by a language server.
 	refOpen bool
+	refList ui.ListState // separate from the search panel; both use ui.List
 	refBusy bool
 	refKind refKind
 	refRows []refRow
@@ -384,6 +390,8 @@ func New(s settings.Settings, settingsDir string) *App {
 		pinPending:    map[string]bool{},
 		pendingReveal: map[string][]revealRequest{},
 		lspMgr:        lsp.NewManager("", false, nil),
+		lspSyncedText: map[string]string{},
+		lspSyncGen:    map[string]uint64{},
 		checkUpdates:  updater.CheckForUpdates,
 	}
 	a.normalizeShortcuts()

@@ -679,12 +679,12 @@ func (a *App) settingsLSP(c *ui.Context, t *ui.Theme) {
 					a.lspSettingsChanged()
 				}
 			})
-		}
-		if err := a.lspMgr.ErrorFor("go"); err != "" {
-			ui.Text(c, err).FontSize(11).TextColor(t.Text)
-		}
-		if ui.Button(c, locales.LspReconnect()).Clicked() {
-			a.lspMgr.Restart("go")
+			if err := a.lspMgr.ErrorFor(lang); err != "" {
+				ui.Text(c, err).FontSize(11).TextColor(t.Text)
+			}
+			if ui.Button(c, locales.LspReconnect()).Clicked() {
+				a.lspMgr.Restart(lang)
+			}
 		}
 	})
 }

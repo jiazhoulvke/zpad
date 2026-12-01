@@ -48,15 +48,7 @@ func (c *Client) Definition(ctx context.Context, path string, pos Position) ([]L
 		TextDocument TextDocumentIdentifier `json:"textDocument"`
 		Position     Position               `json:"position"`
 	}{TextDocument: TextDocumentIdentifier{URI: FileURI(absPath(path))}, Position: pos}
-	var one Location
-	if err := c.Call(ctx, "textDocument/definition", params, &one); err == nil && one.URI != "" {
-		return []Location{one}, nil
-	}
-	var many []Location
-	if err := c.Call(ctx, "textDocument/definition", params, &many); err != nil {
-		return nil, err
-	}
-	return many, nil
+	return oneOrManyLocations(ctx, c, "textDocument/definition", params)
 }
 
 // References asks for all uses of the symbol at pos, optionally including
@@ -81,15 +73,7 @@ func (c *Client) PrepareCallHierarchy(ctx context.Context, path string, pos Posi
 		TextDocument TextDocumentIdentifier `json:"textDocument"`
 		Position     Position               `json:"position"`
 	}{TextDocument: TextDocumentIdentifier{URI: FileURI(absPath(path))}, Position: pos}
-	var one CallHierarchyItem
-	if err := c.Call(ctx, "textDocument/prepareCallHierarchy", params, &one); err == nil && one.URI != "" {
-		return []CallHierarchyItem{one}, nil
-	}
-	var many []CallHierarchyItem
-	if err := c.Call(ctx, "textDocument/prepareCallHierarchy", params, &many); err != nil {
-		return nil, err
-	}
-	return many, nil
+	return oneOrManyCallHierarchyItems(ctx, c, "textDocument/prepareCallHierarchy", params)
 }
 
 // IncomingCalls returns the callers of item.
@@ -108,15 +92,7 @@ func (c *Client) Implementations(ctx context.Context, path string, pos Position)
 		TextDocument TextDocumentIdentifier `json:"textDocument"`
 		Position     Position               `json:"position"`
 	}{TextDocument: TextDocumentIdentifier{URI: FileURI(absPath(path))}, Position: pos}
-	var one Location
-	if err := c.Call(ctx, "textDocument/implementation", params, &one); err == nil && one.URI != "" {
-		return []Location{one}, nil
-	}
-	var many []Location
-	if err := c.Call(ctx, "textDocument/implementation", params, &many); err != nil {
-		return nil, err
-	}
-	return many, nil
+	return oneOrManyLocations(ctx, c, "textDocument/implementation", params)
 }
 
 // HoverText extracts plain text from a hover's contents, which may be a
@@ -146,4 +122,39 @@ func HoverText(contents json.RawMessage) string {
 		return value.Value
 	}
 	return ""
+}
+
+// oneOrManyLocations sends a request once and accepts either a single
+// Location or an array, both of which LSP permits for definition-like
+// requests. Two Call attempts would send the request twice.
+func oneOrManyLocations(ctx context.Context, c *Client, method string, params any) ([]Location, error) {
+	var raw json.RawMessage
+	if err := c.Call(ctx, method, params, &raw); err != nil {
+		return nil, err
+	}
+	var one Location
+	if err := json.Unmarshal(raw, &one); err == nil && one.URI != "" {
+		return []Location{one}, nil
+	}
+	var many []Location
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return nil, err
+	}
+	return many, nil
+}
+
+func oneOrManyCallHierarchyItems(ctx context.Context, c *Client, method string, params any) ([]CallHierarchyItem, error) {
+	var raw json.RawMessage
+	if err := c.Call(ctx, method, params, &raw); err != nil {
+		return nil, err
+	}
+	var one CallHierarchyItem
+	if err := json.Unmarshal(raw, &one); err == nil && one.URI != "" {
+		return []CallHierarchyItem{one}, nil
+	}
+	var many []CallHierarchyItem
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return nil, err
+	}
+	return many, nil
 }

@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/sourcegraph/jsonrpc2"
@@ -32,7 +31,6 @@ type Client struct {
 	cancel context.CancelFunc
 
 	mu      sync.Mutex
-	nextID  atomic.Uint64
 	closed  bool
 	caps    ServerCapabilities
 	handler *handler
@@ -169,11 +167,17 @@ func (c *Client) Close() {
 	cmd := c.cmd
 	c.mu.Unlock()
 
+	if conn != nil {
+		// LSP requires shutdown then exit before the process is killed,
+		// so the server can flush its caches and child processes.
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = conn.Call(shutdownCtx, "shutdown", nil, nil)
+		_ = conn.Notify(context.Background(), "exit", nil)
+		shutdownCancel()
+		_ = conn.Close()
+	}
 	if cancel != nil {
 		cancel()
-	}
-	if conn != nil {
-		_ = conn.Close()
 	}
 	if cmd != nil && cmd.Process != nil {
 		_ = cmd.Process.Kill()

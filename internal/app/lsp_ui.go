@@ -18,7 +18,6 @@ import (
 type lspState struct {
 	gen    atomic.Uint64
 	cancel context.CancelFunc
-	lastAt time.Time
 }
 
 // configureLSP attaches the editor callbacks that use a language server.
@@ -104,7 +103,6 @@ func (a *App) setLSPCompletion(tab *Tab, st *editor.State) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		state.cancel = cancel
-		state.lastAt = time.Now()
 		a.afterLSPDelay(delay, func() {
 			if gen != state.gen.Load() {
 				return
@@ -297,13 +295,20 @@ func (a *App) syncLSPDocument(tab *Tab) {
 		return
 	}
 	text := lspDocumentText(tab)
+	path := tab.doc.Path
+	if a.lspSyncedText[path] == text {
+		return // unchanged since the last sync; do not spawn a goroutine per frame
+	}
+	a.lspSyncedText[path] = text
+	gen := a.lspSyncGen[path] + 1
+	a.lspSyncGen[path] = gen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if docs.Version(tab.doc.Path) == 0 {
-			_ = docs.Open(ctx, tab.doc.Path, lang, text)
+		if docs.Version(path) == 0 {
+			_ = docs.Open(ctx, path, lang, text)
 		} else {
-			_ = docs.Change(ctx, tab.doc.Path, text)
+			_ = docs.ChangeLatest(ctx, path, text, gen)
 		}
 	}()
 }
@@ -322,16 +327,7 @@ func (a *App) publishLSPDiagnostics(language, path string, items []lsp.Diagnosti
 		if doc == nil {
 			return
 		}
-		ds := make([]editor.Diagnostic, 0, len(items))
-		for _, item := range items {
-			ds = append(ds, editor.Diagnostic{
-				Start:    lsp.OffsetAt(doc.Buffer.Snapshot().String(), item.Range.Start),
-				End:      lsp.OffsetAt(doc.Buffer.Snapshot().String(), item.Range.End),
-				Severity: severityOf(item.Severity),
-				Message:  item.Message,
-				Source:   item.Source,
-			})
-		}
+		ds := diagnosticsOf(doc.Buffer.Snapshot().String(), items)
 		for _, tab := range a.tabsForDocument(doc) {
 			tab.state.SetDiagnostics(uint64(version), ds)
 		}
@@ -394,17 +390,7 @@ func (a *App) flushLSPDiagnostics(tab *Tab) {
 	if len(items) == 0 {
 		return
 	}
-	ds := make([]editor.Diagnostic, 0, len(items))
-	snap := tab.doc.Buffer.Snapshot()
-	for _, item := range items {
-		ds = append(ds, editor.Diagnostic{
-			Start:    lsp.OffsetAt(snap.String(), item.Range.Start),
-			End:      lsp.OffsetAt(snap.String(), item.Range.End),
-			Severity: severityOf(item.Severity),
-			Message:  item.Message,
-			Source:   item.Source,
-		})
-	}
+	ds := diagnosticsOf(tab.doc.Buffer.Snapshot().String(), items)
 	tab.state.SetDiagnostics(uint64(version), ds)
 }
 
@@ -420,13 +406,9 @@ func (a *App) configureLSPManager() {
 			servers[language] = command
 		}
 	}
-	wasEnabled := a.lspMgr.Enabled()
-	a.lspMgr = lsp.NewManager(a.root, a.Settings.LSPEnabled, servers)
-	a.lspMgr.SetOnDiagnostics(a.publishLSPDiagnostics)
-	if wasEnabled && !a.Settings.LSPEnabled {
-		// NewManager starts empty, so the old servers were already dropped.
-		return
-	}
+	// Reconfigure in place: replacing the Manager would orphan every
+	// running server and drop its document/diagnostic state.
+	a.lspMgr.Reconfigure(a.root, a.Settings.LSPEnabled, servers)
 }
 
 // lspDocumentRenamed tells the server that a tab's file moved. The buffer
@@ -450,4 +432,21 @@ func (a *App) lspDocumentRenamed(oldPath, newPath string, doc *Document) {
 		defer cancel()
 		_ = docs.Rename(ctx, oldPath, newPath, text)
 	}()
+}
+
+// diagnosticsOf converts LSP diagnostics once, from a single snapshot
+// string: copying the whole buffer for every diagnostic would make a large
+// file with many problems stall the UI thread.
+func diagnosticsOf(text string, items []lsp.Diagnostic) []editor.Diagnostic {
+	ds := make([]editor.Diagnostic, 0, len(items))
+	for _, item := range items {
+		ds = append(ds, editor.Diagnostic{
+			Start:    lsp.OffsetAt(text, item.Range.Start),
+			End:      lsp.OffsetAt(text, item.Range.End),
+			Severity: severityOf(item.Severity),
+			Message:  item.Message,
+			Source:   item.Source,
+		})
+	}
+	return ds
 }

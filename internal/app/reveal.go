@@ -115,19 +115,16 @@ func (a *App) revealInTab(tab *Tab, r revealRequest) {
 	a.focusEditor = true
 }
 
-// samePath compares two file paths with the platform's case sensitivity:
-// Windows and macOS file systems are usually case-insensitive, Linux is not.
-func samePath(a, b string) bool {
-	if a == b {
-		return true
+// pathKey is the comparison key for file paths. On case-insensitive file
+// systems (Windows, macOS) the same file can be spelled with different
+// cases, which would otherwise make workspace search scan it twice: once
+// from the open buffer and once from disk.
+func pathKey(path string) string {
+	path = filepath.Clean(path)
+	if isCaseSensitiveFS() {
+		return path
 	}
-	if strings.EqualFold(a, b) {
-		// On Linux, names differing only in case are different files. Use
-		// the path separator and the OS to decide; a simple build tag-free
-		// check is enough here since this only deduplicates open documents.
-		return !isCaseSensitiveFS()
-	}
-	return false
+	return strings.ToLower(path)
 }
 
 // isCaseSensitiveFS reports whether the running platform distinguishes file

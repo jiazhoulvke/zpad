@@ -719,7 +719,7 @@ func (a *App) searchOpenInputs() ([]searchInput, map[string]bool) {
 	open := make(map[string]bool, len(docs))
 	for _, doc := range docs {
 		if doc.Path != "" {
-			open[filepath.Clean(doc.Path)] = true
+			open[pathKey(doc.Path)] = true
 		}
 		inputs = append(inputs, searchInput{doc: doc, path: doc.Path, snap: doc.Buffer.Snapshot()})
 	}
@@ -737,7 +737,7 @@ func (a *App) addWorkspaceInputs(inputs []searchInput, open map[string]bool, can
 		if err != nil {
 			return true
 		}
-		if open[filepath.Clean(abs)] {
+		if open[pathKey(abs)] {
 			return true
 		}
 		info, err := os.Stat(abs)

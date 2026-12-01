@@ -6,7 +6,6 @@ package lsp
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"path/filepath"
 	"runtime"
@@ -262,13 +261,4 @@ func decodeRune(s string) (rune, int) {
 		return rune(s[0]), 1
 	}
 	return r, size
-}
-
-// pathFor returns a printable path for an LSP URI, for logs and errors.
-func pathFor(uri DocumentURI) string {
-	path := uri.Path()
-	if path == "" {
-		return fmt.Sprint(uri)
-	}
-	return path
 }

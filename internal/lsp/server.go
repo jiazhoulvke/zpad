@@ -41,6 +41,35 @@ func (m *Manager) SetOnDiagnostics(fn func(language, path string, ds []Diagnosti
 	m.mu.Unlock()
 }
 
+// Reconfigure updates the manager in place, closing and forgetting the
+// clients whose command changed or whose language is no longer configured.
+// Unlike creating a new Manager, this never orphans a running server: the
+// old clients are shut down and the onDiags callback stays installed.
+func (m *Manager) Reconfigure(root string, enabled bool, servers map[string]string) {
+	if servers == nil {
+		servers = map[string]string{}
+	}
+	m.mu.Lock()
+	oldServers := m.servers
+	oldRoot := m.root
+	m.root, m.enabled, m.servers = root, enabled, servers
+
+	// A server keyed by language depends on the command, the workspace root
+	// and the enabled flag. Any change means the old client must go.
+	for language, client := range m.clients {
+		command := servers[language]
+		if !enabled || command == "" || command != oldServers[language] || root != oldRoot {
+			delete(m.clients, language)
+			delete(m.docs, language)
+			delete(m.diags, language)
+			m.mu.Unlock()
+			client.Close()
+			m.mu.Lock()
+		}
+	}
+	m.mu.Unlock()
+}
+
 // SetEnabled turns the manager on or off. Turning it off closes every server.
 func (m *Manager) SetEnabled(enabled bool) {
 	m.mu.Lock()

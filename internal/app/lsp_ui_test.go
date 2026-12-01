@@ -146,3 +146,47 @@ func TestLanguageIDMapping(t *testing.T) {
 		}
 	}
 }
+
+// The reference panel must not overwrite the search panel's list state.
+func TestReferencePanelUsesItsOwnListState(t *testing.T) {
+	a := New(settings.Default(), t.TempDir())
+	a.searchList.Selected = &a.searchSel
+	a.searchList.Label = func(int) string { return "search-label" }
+
+	a.refKind = refReferences
+	a.refRows = []refRow{{path: "/tmp/x.go", line: 0, col: 0, text: "x"}}
+	tt := ui.NewTester(a.View, 900, 700)
+	a.refOpen = true
+	tt.Frame()
+
+	if got := a.searchList.Label(0); got != "search-label" {
+		t.Fatalf("search list label was overwritten to %q", got)
+	}
+	if a.refList.Selected != &a.refSel {
+		t.Fatal("reference list is not bound to its own selection")
+	}
+}
+
+func TestCompletionKindMapping(t *testing.T) {
+	// LSP CompletionItemKind numbers -> MyGo's subset.
+	cases := []struct {
+		lsp  int
+		want editor.CompletionKind
+	}{
+		{1, editor.CompletionText},
+		{2, editor.CompletionKeyword},
+		{3, editor.CompletionFunction},
+		{5, editor.CompletionField},
+		{6, editor.CompletionVariable},
+		{9, editor.CompletionModule},
+		{12, editor.CompletionFunction},
+		{14, editor.CompletionConstant},
+		{16, editor.CompletionSnippet},
+		{99, editor.CompletionText},
+	}
+	for _, c := range cases {
+		if got := completionKind(c.lsp); got != c.want {
+			t.Errorf("completionKind(%d) = %d, want %d", c.lsp, got, c.want)
+		}
+	}
+}

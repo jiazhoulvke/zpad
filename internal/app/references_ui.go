@@ -60,23 +60,23 @@ func (a *App) referencesModal(c *ui.Context, t *ui.Theme) {
 					a.closeReferences()
 				}
 			})
-			a.searchList.Selected = &a.refSel
-			a.searchList.Header = func(int) bool { return false }
-			a.searchList.Label = func(i int) string {
+			a.refList.Selected = &a.refSel
+			a.refList.Header = func(int) bool { return false }
+			a.refList.Label = func(i int) string {
 				if i < 0 || i >= len(a.refRows) {
 					return ""
 				}
 				r := a.refRows[i]
 				return filepath.Base(r.path) + ":" + itoa(r.line+1) + ":" + itoa(r.col+1)
 			}
-			a.searchList.Key = func(i int) any {
+			a.refList.Key = func(i int) any {
 				if i < 0 || i >= len(a.refRows) {
 					return i
 				}
 				r := a.refRows[i]
 				return r.path + ":" + itoa(r.line) + ":" + itoa(r.col)
 			}
-			list := ui.List(c, &a.searchList, len(a.refRows), func(i int) {
+			list := ui.List(c, &a.refList, len(a.refRows), func(i int) {
 				if i < 0 || i >= len(a.refRows) {
 					return
 				}
@@ -136,7 +136,7 @@ func (a *App) openReferences(kind refKind) {
 	a.refBusy = true
 	a.refOpen = true
 	a.refErr = ""
-	a.searchList = ui.ListState{}
+	a.refList = ui.ListState{}
 	a.update()
 
 	tab := a.activeTab()

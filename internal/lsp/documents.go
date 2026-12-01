@@ -13,6 +13,11 @@ type docState struct {
 	language string
 	version  int
 	text     string
+	gen      uint64 // highest generation requested by the caller
+	// busy serializes didOpen/didChange for one path: a slow notification
+	// must not be overtaken by a later one, or the server ends up with an
+	// older snapshot under a higher version.
+	busy sync.Mutex
 }
 
 // Documents owns the files sent to the server. A caller snapshots a buffer
@@ -60,12 +65,22 @@ func (d *Documents) Open(ctx context.Context, path, language, text string) error
 }
 
 // Change sends the current snapshot when its text differs from what the
-// server last saw. A version advances only on a real change.
+// server last saw. A version advances only on a real change. The per-doc
+// lock keeps concurrent snapshots in order: a later change that arrives
+// first is sent first, and the older one then sees the newer text and is
+// dropped instead of overwriting it.
 func (d *Documents) Change(ctx context.Context, path, text string) error {
 	abs := absPath(path)
 	d.mu.Lock()
 	doc := d.docs[abs]
-	if doc == nil || doc.text == text {
+	d.mu.Unlock()
+	if doc == nil {
+		return nil
+	}
+	doc.busy.Lock()
+	defer doc.busy.Unlock()
+	d.mu.Lock()
+	if doc.text == text {
 		d.mu.Unlock()
 		return nil
 	}
@@ -156,4 +171,38 @@ func absPath(path string) string {
 		return path
 	}
 	return abs
+}
+
+// ChangeLatest is Change with a caller-supplied generation. A snapshot
+// whose generation is older than one already accepted is dropped, so a
+// slow goroutine carrying stale text cannot overwrite a newer snapshot.
+func (d *Documents) ChangeLatest(ctx context.Context, path, text string, gen uint64) error {
+	abs := absPath(path)
+	d.mu.Lock()
+	doc := d.docs[abs]
+	d.mu.Unlock()
+	if doc == nil {
+		return nil
+	}
+	doc.busy.Lock()
+	defer doc.busy.Unlock()
+	d.mu.Lock()
+	if gen < doc.gen || doc.text == text {
+		d.mu.Unlock()
+		return nil
+	}
+	doc.gen = gen
+	doc.version++
+	version := doc.version
+	doc.text = text
+	d.mu.Unlock()
+
+	params := struct {
+		TextDocument   TextDocumentIdentifier           `json:"textDocument"`
+		ContentChanges []TextDocumentContentChangeEvent `json:"contentChanges"`
+	}{
+		TextDocument:   TextDocumentIdentifier{URI: FileURI(abs), Version: version},
+		ContentChanges: []TextDocumentContentChangeEvent{{Text: text}},
+	}
+	return d.client.Notify(ctx, "textDocument/didChange", params)
 }

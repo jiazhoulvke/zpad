@@ -1427,6 +1427,7 @@ func (a *App) statusBar(c *ui.Context, t *ui.Theme) {
 				a.revealButton(c, t, doc)
 			}
 			a.languageControl(c, t, doc)
+			a.lspStatusButton(c, t)
 			a.previewButton(c, t, tab)
 			a.browserButton(c, t, tab)
 			if doc.ReadOnly {

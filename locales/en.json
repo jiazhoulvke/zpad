@@ -712,5 +712,12 @@
   "lspEditTitle": "Edit Language Server",
   "lspNoServers": "No language servers configured. Add one to get started.",
   "lspDuplicate": "That language is already configured.",
-  "lspEmptyLanguage": "Enter a language id."
+  "lspEmptyLanguage": "Enter a language id.",
+  "lspStatus": "LSP",
+  "lspStatusRunning": "running",
+  "lspStatusStopped": "stopped",
+  "lspStatusError": "error",
+  "lspStatusDisabled": "Language servers are disabled in Settings.",
+  "lspStatusNone": "No language servers configured.",
+  "lspStatusReconnect": "Reconnect"
 }

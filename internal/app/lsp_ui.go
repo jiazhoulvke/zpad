@@ -7,8 +7,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/helloxz/zpad/internal/lsp"
+	"github.com/helloxz/zpad/locales"
 )
 
 // lspState is the app side of one language server. Debounce timers and
@@ -446,4 +448,54 @@ func diagnosticsOf(text string, items []lsp.Diagnostic) []editor.Diagnostic {
 		})
 	}
 	return ds
+}
+
+// lspStatusButton shows whether language servers are configured and running.
+// Clicking it opens a menu with one line per configured language and a
+// reconnect action, so the user can see and retry a failed server without
+// digging through settings.
+func (a *App) lspStatusButton(c *ui.Context, t *ui.Theme) {
+	if a.lspMgr == nil || len(a.Settings.LSPServers) == 0 {
+		return
+	}
+	statuses := a.lspMgr.Statuses()
+	running, failed := 0, 0
+	for _, s := range statuses {
+		if s.Running {
+			running++
+		} else if s.Error != "" {
+			failed++
+		}
+	}
+	label := locales.LspStatus()
+	color := t.TextMuted
+	if failed > 0 {
+		color = t.Danger
+	} else if running > 0 {
+		color = t.Success
+	}
+	ui.PopoverMenuButton(c, label, func(m *ui.Menu) {
+		if !a.lspMgr.Enabled() {
+			m.Item(locales.LspStatusDisabled()).Disabled(true)
+			return
+		}
+		for _, s := range statuses {
+			state := locales.LspStatusStopped()
+			if s.Running {
+				state = locales.LspStatusRunning()
+			} else if s.Error != "" {
+				state = locales.LspStatusError() + ": " + s.Error
+			}
+			item := m.Item(s.Language + " — " + state)
+			item.Disabled(true)
+		}
+		m.Separator()
+		for _, s := range statuses {
+			lang := s.Language
+			if m.Item(locales.LspStatusReconnect() + " · " + lang).Chosen() {
+				a.lspMgr.Restart(lang)
+				a.update()
+			}
+		}
+	}, menuButtonCursorOptions()).FontSize(11).Padding(0, 3).TextColor(color).Cursor(ui.CursorPointer)
 }

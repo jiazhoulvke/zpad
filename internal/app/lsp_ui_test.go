@@ -272,3 +272,22 @@ func TestLspServerDialogDrawsOverSettings(t *testing.T) {
 		t.Fatal("settings panel vanished")
 	}
 }
+
+func TestLspStatusButtonShowsState(t *testing.T) {
+	st := settings.Default()
+	st.LSPEnabled = true
+	st.LSPServers = map[string]string{"go": "gopls"}
+	a := New(st, t.TempDir())
+	a.configureLSPManager()
+	t.Cleanup(func() { a.lspMgr.CloseAll() })
+	a.addDocument(docAt(filepath.Join(t.TempDir(), "a.go"), "package main\n"))
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+	if !tt.HasText(locales.LspStatus()) {
+		t.Fatalf("LSP status button not shown; texts %q", tt.Texts())
+	}
+	statuses := a.lspMgr.Statuses()
+	if len(statuses) != 1 || statuses[0].Language != "go" {
+		t.Fatalf("statuses = %+v", statuses)
+	}
+}

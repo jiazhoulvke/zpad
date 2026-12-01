@@ -3993,3 +3993,73 @@ func LspEmptyLanguage() string { return In(i18n.Locale()).LspEmptyLanguage() }
 func (msgs Messages) LspEmptyLanguage() string {
 	return Catalog.Format(msgs.locale, "lspEmptyLanguage", nil)
 }
+
+// LspStatus says "LSP"
+// in the language the app shows.
+func LspStatus() string { return In(i18n.Locale()).LspStatus() }
+
+// LspStatus says "LSP"
+// in the language of msgs.
+func (msgs Messages) LspStatus() string {
+	return Catalog.Format(msgs.locale, "lspStatus", nil)
+}
+
+// LspStatusRunning says "running"
+// in the language the app shows.
+func LspStatusRunning() string { return In(i18n.Locale()).LspStatusRunning() }
+
+// LspStatusRunning says "running"
+// in the language of msgs.
+func (msgs Messages) LspStatusRunning() string {
+	return Catalog.Format(msgs.locale, "lspStatusRunning", nil)
+}
+
+// LspStatusStopped says "stopped"
+// in the language the app shows.
+func LspStatusStopped() string { return In(i18n.Locale()).LspStatusStopped() }
+
+// LspStatusStopped says "stopped"
+// in the language of msgs.
+func (msgs Messages) LspStatusStopped() string {
+	return Catalog.Format(msgs.locale, "lspStatusStopped", nil)
+}
+
+// LspStatusError says "error"
+// in the language the app shows.
+func LspStatusError() string { return In(i18n.Locale()).LspStatusError() }
+
+// LspStatusError says "error"
+// in the language of msgs.
+func (msgs Messages) LspStatusError() string {
+	return Catalog.Format(msgs.locale, "lspStatusError", nil)
+}
+
+// LspStatusDisabled says "Language servers are disabled in Settings."
+// in the language the app shows.
+func LspStatusDisabled() string { return In(i18n.Locale()).LspStatusDisabled() }
+
+// LspStatusDisabled says "Language servers are disabled in Settings."
+// in the language of msgs.
+func (msgs Messages) LspStatusDisabled() string {
+	return Catalog.Format(msgs.locale, "lspStatusDisabled", nil)
+}
+
+// LspStatusNone says "No language servers configured."
+// in the language the app shows.
+func LspStatusNone() string { return In(i18n.Locale()).LspStatusNone() }
+
+// LspStatusNone says "No language servers configured."
+// in the language of msgs.
+func (msgs Messages) LspStatusNone() string {
+	return Catalog.Format(msgs.locale, "lspStatusNone", nil)
+}
+
+// LspStatusReconnect says "Reconnect"
+// in the language the app shows.
+func LspStatusReconnect() string { return In(i18n.Locale()).LspStatusReconnect() }
+
+// LspStatusReconnect says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) LspStatusReconnect() string {
+	return Catalog.Format(msgs.locale, "lspStatusReconnect", nil)
+}

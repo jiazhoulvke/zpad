@@ -481,5 +481,12 @@
   "lspEditTitle": "编辑语言服务器",
   "lspNoServers": "尚未配置语言服务器。点击「添加语言」开始。",
   "lspDuplicate": "该语言已配置。",
-  "lspEmptyLanguage": "请输入语言 id。"
+  "lspEmptyLanguage": "请输入语言 id。",
+  "lspStatus": "LSP",
+  "lspStatusRunning": "运行中",
+  "lspStatusStopped": "未运行",
+  "lspStatusError": "错误",
+  "lspStatusDisabled": "语言服务器未在设置中启用。",
+  "lspStatusNone": "尚未配置语言服务器。",
+  "lspStatusReconnect": "重新连接"
 }

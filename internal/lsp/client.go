@@ -54,6 +54,7 @@ func (c *Client) Start(ctx context.Context) error {
 		return errors.New("lsp: empty server command")
 	}
 	c.cmd = exec.Command(c.command, c.args...)
+	hideConsole(c.cmd)
 	if c.root != "" {
 		c.cmd.Dir = c.root
 	}

@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 	"encoding/json"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -219,4 +220,31 @@ func (m *Manager) CloseAll() {
 	for _, client := range clients {
 		client.Close()
 	}
+}
+
+// ServerStatus is one configured language's state, for the status menu.
+type ServerStatus struct {
+	Language string
+	Command  string
+	Running  bool
+	Error    string
+}
+
+// Statuses returns the state of every configured language server. The list
+// is sorted by language id so the menu is stable.
+func (m *Manager) Statuses() []ServerStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]ServerStatus, 0, len(m.servers))
+	for language, command := range m.servers {
+		client := m.clients[language]
+		out = append(out, ServerStatus{
+			Language: language,
+			Command:  command,
+			Running:  client != nil && !client.Closed(),
+			Error:    m.lastError[language+":"+command],
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Language < out[j].Language })
+	return out
 }

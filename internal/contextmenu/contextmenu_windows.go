@@ -48,6 +48,20 @@ func installed() (bool, error) {
 		if !commandMatches(value, exe) {
 			return false, nil
 		}
+		// An install from before the icon was added is incomplete: report
+		// it as not installed so "Add" refreshes it with the icon.
+		menuKey, err := registry.OpenKey(registry.CURRENT_USER, root, registry.QUERY_VALUE)
+		if err == registry.ErrNotExist {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		icon, _, err := menuKey.GetStringValue("Icon")
+		menuKey.Close()
+		if err != nil || icon != `"`+exe+`",0` {
+			return false, nil
+		}
 	}
 	return true, nil
 }
@@ -63,7 +77,7 @@ func add() error {
 	}
 	command := commandLine(exe)
 	for _, root := range []string{folderKey, backgroundKey} {
-		if err := writeMenu(root, command); err != nil {
+		if err := writeMenu(root, command, exe); err != nil {
 			return err
 		}
 	}
@@ -87,7 +101,7 @@ func remove() error {
 	return firstErr
 }
 
-func writeMenu(root, command string) error {
+func writeMenu(root, command, exe string) error {
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, root, registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", root, err)
@@ -95,6 +109,12 @@ func writeMenu(root, command string) error {
 	if err := key.SetStringValue("", menuLabel); err != nil {
 		key.Close()
 		return fmt.Errorf("label %s: %w", root, err)
+	}
+	// Explorer shows the app's own icon next to the menu entry. The
+	// executable carries it as resource 0 (see resources/).
+	if err := key.SetStringValue("Icon", `"`+exe+`",0`); err != nil {
+		key.Close()
+		return fmt.Errorf("icon %s: %w", root, err)
 	}
 	key.Close()
 

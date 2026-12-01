@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -395,5 +396,21 @@ func TestLspStatusMenuUsesSubmenuForCommand(t *testing.T) {
 	}
 	if got := a.lspMgr.Statuses()[0].Command; got != cmd {
 		t.Fatalf("command = %q, want %q", got, cmd)
+	}
+}
+
+func TestSettingsContextMenuSection(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("context menu is Windows-only")
+	}
+	a := New(settings.Default(), t.TempDir())
+	a.showSettings = true
+	tt := ui.NewTester(a.View, 1000, 700)
+	tt.Frame()
+	if !tt.HasText(locales.ContextMenuSection()) {
+		t.Fatalf("context menu section not shown; texts %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ContextMenuAdd()) || !tt.HasText(locales.ContextMenuRemove()) {
+		t.Fatal("add/remove buttons not shown")
 	}
 }

@@ -720,5 +720,15 @@
   "lspStatusDisabled": "Language servers are disabled in Settings.",
   "lspStatusNone": "No language servers configured.",
   "lspStatusReconnect": "Reconnect",
-  "lspStatusNoWorkspace": "Open a workspace to start language servers."
+  "lspStatusNoWorkspace": "Open a workspace to start language servers.",
+  "contextMenuSection": "Explorer Context Menu",
+  "contextMenuDescription": "Add \"Open in ZPad\" to the Windows Explorer context menu for folders.",
+  "contextMenuAdd": "Add context menu",
+  "contextMenuRemove": "Remove context menu",
+  "contextMenuAdded": "Context menu added.",
+  "contextMenuRemoved": "Context menu removed.",
+  "contextMenuUnsupported": "Only available on Windows.",
+  "contextMenuFailed": "Could not update the context menu: {error}",
+  "contextMenuInstalled": "Context menu is installed.",
+  "contextMenuNotInstalled": "Context menu is not installed."
 }

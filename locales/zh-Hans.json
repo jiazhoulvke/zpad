@@ -489,5 +489,15 @@
   "lspStatusDisabled": "语言服务器未在设置中启用。",
   "lspStatusNone": "尚未配置语言服务器。",
   "lspStatusReconnect": "重新连接",
-  "lspStatusNoWorkspace": "请打开一个工作区以启动语言服务器。"
+  "lspStatusNoWorkspace": "请打开一个工作区以启动语言服务器。",
+  "contextMenuSection": "资源管理器右键菜单",
+  "contextMenuDescription": "在 Windows 资源管理器的文件夹右键菜单中添加「用 ZPad 打开」。",
+  "contextMenuAdd": "添加右键菜单",
+  "contextMenuRemove": "清理右键菜单",
+  "contextMenuAdded": "右键菜单已添加。",
+  "contextMenuRemoved": "右键菜单已清理。",
+  "contextMenuUnsupported": "仅 Windows 支持。",
+  "contextMenuFailed": "更新右键菜单失败：{error}",
+  "contextMenuInstalled": "右键菜单已安装。",
+  "contextMenuNotInstalled": "右键菜单未安装。"
 }

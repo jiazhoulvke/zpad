@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/helloxz/zpad/internal/contextmenu"
 	"sort"
 	"strings"
 
@@ -77,6 +78,7 @@ func (a *App) settingsModal(c *ui.Context, t *ui.Theme) {
 					a.settingsEditor(c, t)
 					a.settingsFiles(c, t)
 					a.settingsLSP(c, t)
+					a.settingsContextMenu(c, t)
 					a.settingsWorkspace(c, t)
 					a.settingsShortcuts(c, t)
 				})
@@ -792,5 +794,53 @@ func (a *App) applyLspServer() {
 func (a *App) lspSettingsChanged() {
 	a.configureLSPManager()
 	a.saveSettings()
+	a.update()
+}
+
+// settingsContextMenu offers to register or remove the OS shell's
+// "Open in ZPad" menu for folders. It needs no administrator rights: the
+// keys go under the current user's hive.
+func (a *App) settingsContextMenu(c *ui.Context, t *ui.Theme) {
+	if !contextmenu.Supported() {
+		return
+	}
+	installed, err := contextmenu.Installed()
+	if err != nil {
+		installed = false
+	}
+	a.settingsSection(c, t, iconFolder, locales.ContextMenuSection(), func() {
+		ui.Text(c, locales.ContextMenuDescription()).FontSize(12).TextColor(t.TextMuted)
+		if installed {
+			ui.Text(c, locales.ContextMenuInstalled()).FontSize(12).TextColor(t.Success)
+		} else {
+			ui.Text(c, locales.ContextMenuNotInstalled()).FontSize(12).TextColor(t.TextMuted)
+		}
+		ui.Row(c).Gap(8).Children(func() {
+			if ui.Button(c, locales.ContextMenuAdd()).Cursor(ui.CursorPointer).Clicked() {
+				a.applyContextMenu(true)
+			}
+			if ui.Button(c, locales.ContextMenuRemove()).Cursor(ui.CursorPointer).Clicked() {
+				a.applyContextMenu(false)
+			}
+		})
+	})
+}
+
+func (a *App) applyContextMenu(add bool) {
+	var err error
+	if add {
+		err = contextmenu.Add()
+	} else {
+		err = contextmenu.Remove()
+	}
+	if err != nil {
+		a.SetErrorToast(locales.ContextMenuSection(), locales.ContextMenuFailed(err.Error()))
+		return
+	}
+	if add {
+		a.SetToast(locales.ContextMenuAdded())
+	} else {
+		a.SetToast(locales.ContextMenuRemoved())
+	}
 	a.update()
 }

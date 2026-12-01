@@ -4073,3 +4073,103 @@ func LspStatusNoWorkspace() string { return In(i18n.Locale()).LspStatusNoWorkspa
 func (msgs Messages) LspStatusNoWorkspace() string {
 	return Catalog.Format(msgs.locale, "lspStatusNoWorkspace", nil)
 }
+
+// ContextMenuSection says "Explorer Context Menu"
+// in the language the app shows.
+func ContextMenuSection() string { return In(i18n.Locale()).ContextMenuSection() }
+
+// ContextMenuSection says "Explorer Context Menu"
+// in the language of msgs.
+func (msgs Messages) ContextMenuSection() string {
+	return Catalog.Format(msgs.locale, "contextMenuSection", nil)
+}
+
+// ContextMenuDescription says "Add \"Open in ZPad\" to the Windows Explorer context menu for folders."
+// in the language the app shows.
+func ContextMenuDescription() string { return In(i18n.Locale()).ContextMenuDescription() }
+
+// ContextMenuDescription says "Add \"Open in ZPad\" to the Windows Explorer context menu for folders."
+// in the language of msgs.
+func (msgs Messages) ContextMenuDescription() string {
+	return Catalog.Format(msgs.locale, "contextMenuDescription", nil)
+}
+
+// ContextMenuAdd says "Add context menu"
+// in the language the app shows.
+func ContextMenuAdd() string { return In(i18n.Locale()).ContextMenuAdd() }
+
+// ContextMenuAdd says "Add context menu"
+// in the language of msgs.
+func (msgs Messages) ContextMenuAdd() string {
+	return Catalog.Format(msgs.locale, "contextMenuAdd", nil)
+}
+
+// ContextMenuRemove says "Remove context menu"
+// in the language the app shows.
+func ContextMenuRemove() string { return In(i18n.Locale()).ContextMenuRemove() }
+
+// ContextMenuRemove says "Remove context menu"
+// in the language of msgs.
+func (msgs Messages) ContextMenuRemove() string {
+	return Catalog.Format(msgs.locale, "contextMenuRemove", nil)
+}
+
+// ContextMenuAdded says "Context menu added."
+// in the language the app shows.
+func ContextMenuAdded() string { return In(i18n.Locale()).ContextMenuAdded() }
+
+// ContextMenuAdded says "Context menu added."
+// in the language of msgs.
+func (msgs Messages) ContextMenuAdded() string {
+	return Catalog.Format(msgs.locale, "contextMenuAdded", nil)
+}
+
+// ContextMenuRemoved says "Context menu removed."
+// in the language the app shows.
+func ContextMenuRemoved() string { return In(i18n.Locale()).ContextMenuRemoved() }
+
+// ContextMenuRemoved says "Context menu removed."
+// in the language of msgs.
+func (msgs Messages) ContextMenuRemoved() string {
+	return Catalog.Format(msgs.locale, "contextMenuRemoved", nil)
+}
+
+// ContextMenuUnsupported says "Only available on Windows."
+// in the language the app shows.
+func ContextMenuUnsupported() string { return In(i18n.Locale()).ContextMenuUnsupported() }
+
+// ContextMenuUnsupported says "Only available on Windows."
+// in the language of msgs.
+func (msgs Messages) ContextMenuUnsupported() string {
+	return Catalog.Format(msgs.locale, "contextMenuUnsupported", nil)
+}
+
+// ContextMenuFailed says "Could not update the context menu: {error}"
+// in the language the app shows.
+func ContextMenuFailed(error string) string { return In(i18n.Locale()).ContextMenuFailed(error) }
+
+// ContextMenuFailed says "Could not update the context menu: {error}"
+// in the language of msgs.
+func (msgs Messages) ContextMenuFailed(error string) string {
+	return Catalog.Format(msgs.locale, "contextMenuFailed", map[string]any{"error": error})
+}
+
+// ContextMenuInstalled says "Context menu is installed."
+// in the language the app shows.
+func ContextMenuInstalled() string { return In(i18n.Locale()).ContextMenuInstalled() }
+
+// ContextMenuInstalled says "Context menu is installed."
+// in the language of msgs.
+func (msgs Messages) ContextMenuInstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuInstalled", nil)
+}
+
+// ContextMenuNotInstalled says "Context menu is not installed."
+// in the language the app shows.
+func ContextMenuNotInstalled() string { return In(i18n.Locale()).ContextMenuNotInstalled() }
+
+// ContextMenuNotInstalled says "Context menu is not installed."
+// in the language of msgs.
+func (msgs Messages) ContextMenuNotInstalled() string {
+	return Catalog.Format(msgs.locale, "contextMenuNotInstalled", nil)
+}

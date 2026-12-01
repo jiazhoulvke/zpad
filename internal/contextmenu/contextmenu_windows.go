@@ -1,0 +1,121 @@
+//go:build windows
+
+package contextmenu
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"golang.org/x/sys/windows/registry"
+)
+
+// The menu appears both when right-clicking a folder and when right-clicking
+// the empty background of a folder. Both point to the current user's hive,
+// so no administrator rights are needed.
+const (
+	folderKey     = `Software\Classes\Directory\shell\ZPad`
+	backgroundKey = `Software\Classes\Directory\Background\shell\ZPad`
+	menuLabel     = "Open in ZPad"
+)
+
+func supported() bool { return true }
+
+func installed() (bool, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return false, err
+	}
+	exe, err = filepath.Abs(exe)
+	if err != nil {
+		return false, err
+	}
+	for _, root := range []string{folderKey, backgroundKey} {
+		key, err := registry.OpenKey(registry.CURRENT_USER, root+`\command`, registry.QUERY_VALUE)
+		if err == registry.ErrNotExist {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		value, _, err := key.GetStringValue("")
+		key.Close()
+		if err != nil {
+			return false, err
+		}
+		if !commandMatches(value, exe) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func add() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	exe, err = filepath.Abs(exe)
+	if err != nil {
+		return err
+	}
+	command := commandLine(exe)
+	for _, root := range []string{folderKey, backgroundKey} {
+		if err := writeMenu(root, command); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func remove() error {
+	var firstErr error
+	for _, root := range []string{folderKey, backgroundKey} {
+		if err := registry.DeleteKey(registry.CURRENT_USER, root+`\command`); err != nil && !errors.Is(err, registry.ErrNotExist) {
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+		if err := registry.DeleteKey(registry.CURRENT_USER, root); err != nil && !errors.Is(err, registry.ErrNotExist) {
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+	return firstErr
+}
+
+func writeMenu(root, command string) error {
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, root, registry.SET_VALUE)
+	if err != nil {
+		return fmt.Errorf("create %s: %w", root, err)
+	}
+	if err := key.SetStringValue("", menuLabel); err != nil {
+		key.Close()
+		return fmt.Errorf("label %s: %w", root, err)
+	}
+	key.Close()
+
+	cmdKey, _, err := registry.CreateKey(registry.CURRENT_USER, root+`\command`, registry.SET_VALUE)
+	if err != nil {
+		return fmt.Errorf("create %s command: %w", root, err)
+	}
+	defer cmdKey.Close()
+	if err := cmdKey.SetStringValue("", command); err != nil {
+		return fmt.Errorf("command %s: %w", root, err)
+	}
+	return nil
+}
+
+// commandLine quotes the exe path and passes the folder the user clicked.
+// %V is the folder path for both the folder and background menus.
+func commandLine(exe string) string {
+	return `"` + exe + `" "%V"`
+}
+
+func commandMatches(value, exe string) bool {
+	want := strings.ToLower(commandLine(exe))
+	return strings.ToLower(strings.TrimSpace(value)) == want
+}

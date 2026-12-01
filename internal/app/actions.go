@@ -707,8 +707,10 @@ func (a *App) saveTab(tab *Tab, saveAs bool, then func()) {
 			modTime = info.ModTime()
 		}
 		a.onUI(func() {
+			oldPath := tab.doc.Path
 			tab.doc.Path = path
 			tab.doc.ID = path
+			a.lspDocumentRenamed(oldPath, path, tab.doc)
 			tab.doc.Size = written
 			tab.doc.ModTime = modTime
 			if saveAs {

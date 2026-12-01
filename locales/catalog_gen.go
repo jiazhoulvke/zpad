@@ -756,6 +756,106 @@ func (msgs Messages) SearchOpenFilesLabel() string {
 	return Catalog.Format(msgs.locale, "searchOpenFilesLabel", nil)
 }
 
+// NavigateBack says "Go Back"
+// in the language the app shows.
+func NavigateBack() string { return In(i18n.Locale()).NavigateBack() }
+
+// NavigateBack says "Go Back"
+// in the language of msgs.
+func (msgs Messages) NavigateBack() string {
+	return Catalog.Format(msgs.locale, "navigateBack", nil)
+}
+
+// NavigateForward says "Go Forward"
+// in the language the app shows.
+func NavigateForward() string { return In(i18n.Locale()).NavigateForward() }
+
+// NavigateForward says "Go Forward"
+// in the language of msgs.
+func (msgs Messages) NavigateForward() string {
+	return Catalog.Format(msgs.locale, "navigateForward", nil)
+}
+
+// LspSettings says "Language Server"
+// in the language the app shows.
+func LspSettings() string { return In(i18n.Locale()).LspSettings() }
+
+// LspSettings says "Language Server"
+// in the language of msgs.
+func (msgs Messages) LspSettings() string {
+	return Catalog.Format(msgs.locale, "lspSettings", nil)
+}
+
+// LspEnabled says "Enable language servers"
+// in the language the app shows.
+func LspEnabled() string { return In(i18n.Locale()).LspEnabled() }
+
+// LspEnabled says "Enable language servers"
+// in the language of msgs.
+func (msgs Messages) LspEnabled() string {
+	return Catalog.Format(msgs.locale, "lspEnabled", nil)
+}
+
+// LspCommand says "Server command"
+// in the language the app shows.
+func LspCommand() string { return In(i18n.Locale()).LspCommand() }
+
+// LspCommand says "Server command"
+// in the language of msgs.
+func (msgs Messages) LspCommand() string {
+	return Catalog.Format(msgs.locale, "lspCommand", nil)
+}
+
+// LspReconnect says "Reconnect"
+// in the language the app shows.
+func LspReconnect() string { return In(i18n.Locale()).LspReconnect() }
+
+// LspReconnect says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) LspReconnect() string {
+	return Catalog.Format(msgs.locale, "lspReconnect", nil)
+}
+
+// LspReferences says "Find References"
+// in the language the app shows.
+func LspReferences() string { return In(i18n.Locale()).LspReferences() }
+
+// LspReferences says "Find References"
+// in the language of msgs.
+func (msgs Messages) LspReferences() string {
+	return Catalog.Format(msgs.locale, "lspReferences", nil)
+}
+
+// LspCallers says "Show Callers"
+// in the language the app shows.
+func LspCallers() string { return In(i18n.Locale()).LspCallers() }
+
+// LspCallers says "Show Callers"
+// in the language of msgs.
+func (msgs Messages) LspCallers() string {
+	return Catalog.Format(msgs.locale, "lspCallers", nil)
+}
+
+// LspImplementations says "Show Implementations"
+// in the language the app shows.
+func LspImplementations() string { return In(i18n.Locale()).LspImplementations() }
+
+// LspImplementations says "Show Implementations"
+// in the language of msgs.
+func (msgs Messages) LspImplementations() string {
+	return Catalog.Format(msgs.locale, "lspImplementations", nil)
+}
+
+// LspNoResults says "No results"
+// in the language the app shows.
+func LspNoResults() string { return In(i18n.Locale()).LspNoResults() }
+
+// LspNoResults says "No results"
+// in the language of msgs.
+func (msgs Messages) LspNoResults() string {
+	return Catalog.Format(msgs.locale, "lspNoResults", nil)
+}
+
 // SearchWorkspaceLabel says "Search workspace"
 // in the language the app shows.
 func SearchWorkspaceLabel() string { return In(i18n.Locale()).SearchWorkspaceLabel() }

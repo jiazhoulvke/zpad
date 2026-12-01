@@ -23,6 +23,9 @@ const (
 	shortcutToggleSidebar   shortcutAction = "toggleSidebar"
 	shortcutToggleSplit     shortcutAction = "toggleSplit"
 	shortcutSearchOpenFiles shortcutAction = "searchOpenFiles"
+	shortcutNavigateBack    shortcutAction = "navigateBack"
+	shortcutNavigateForward shortcutAction = "navigateForward"
+	shortcutLSPReferences   shortcutAction = "lspReferences"
 )
 
 // shortcutScope says where an action runs: the window's shortcuts work
@@ -115,6 +118,30 @@ func init() {
 				a.openSearchPanel()
 			},
 		},
+		{
+			id:    shortcutNavigateBack,
+			def:   "Alt+Left",
+			scope: shortcutApp,
+			run: func(a *App, _ *Tab) {
+				a.navigateBack()
+			},
+		},
+		{
+			id:    shortcutLSPReferences,
+			def:   "Shift+F12",
+			scope: shortcutApp,
+			run: func(a *App, _ *Tab) {
+				a.openReferences(refReferences)
+			},
+		},
+		{
+			id:    shortcutNavigateForward,
+			def:   "Alt+Right",
+			scope: shortcutApp,
+			run: func(a *App, _ *Tab) {
+				a.navigateForward()
+			},
+		},
 	}
 }
 
@@ -199,6 +226,12 @@ func (d shortcutDef) title() string {
 		return locales.ToggleSplit()
 	case shortcutSearchOpenFiles:
 		return locales.SearchInOpenFiles()
+	case shortcutNavigateBack:
+		return locales.NavigateBack()
+	case shortcutNavigateForward:
+		return locales.NavigateForward()
+	case shortcutLSPReferences:
+		return locales.LspReferences()
 	}
 	return string(d.id)
 }

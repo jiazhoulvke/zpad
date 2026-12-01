@@ -112,6 +112,7 @@ func (a *App) View(c *ui.Context) {
 				a.createModal(c, t)
 				a.searchModal(c, t)
 				a.snippetsModal(c, t)
+				a.referencesModal(c, t)
 				a.snippetEditModal(c, t)
 				a.groupEditModal(c, t)
 				a.diffModal(c, t)
@@ -893,6 +894,8 @@ func (a *App) paneContent(c *ui.Context, t *ui.Theme, index int) {
 				}
 				return
 			}
+			a.syncLSPDocument(tab)
+			a.flushLSPDiagnostics(tab)
 			v := editor.View(c, tab.state).Grow(1).FillWidth()
 			if tab.pendingScroll != nil {
 				y := *tab.pendingScroll
@@ -1286,6 +1289,7 @@ func (a *App) configureEditor(tab *Tab, t *ui.Theme) {
 	}
 	st.OnInput = func(ev ui.InputEvent) bool { return a.editorInput(tab, ev) }
 	a.configureVim(tab, st)
+	a.configureLSP(tab, st)
 }
 
 // whitespaceMode turns the setting into the editor's own choice of where
@@ -1304,6 +1308,8 @@ func whitespaceMode(v string) editor.Whitespace {
 }
 
 func (a *App) editorContextMenu(tab *Tab, m *ui.Menu) {
+	a.lspReferenceContextMenu(tab, m)
+	a.lspReferenceContextMenu(tab, m)
 	editable := tab != nil && !tab.doc.ReadOnly && !tab.preview
 	if item := a.MenuShortcut(m.Item(locales.DeleteLine()).Disabled(!editable), shortcutDeleteLine); item.Chosen() {
 		a.DeleteLine(tab)

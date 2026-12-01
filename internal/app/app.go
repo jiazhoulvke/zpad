@@ -18,6 +18,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/helloxz/zpad/internal/draft"
 	"github.com/helloxz/zpad/internal/files"
+	"github.com/helloxz/zpad/internal/lsp"
 	"github.com/helloxz/zpad/internal/settings"
 	"github.com/helloxz/zpad/internal/snippets"
 	"github.com/helloxz/zpad/internal/theme"
@@ -280,6 +281,23 @@ type App struct {
 	searchRanFor     string
 	searchRanOptions searchOptions
 
+	// lspMgr owns the language servers configured by the user. It is nil
+	// until Prepare, and off unless the user enables it.
+	lspMgr *lsp.Manager
+
+	// The symbol reference panel, filled by a language server.
+	refOpen bool
+	refBusy bool
+	refKind refKind
+	refRows []refRow
+	refSel  int
+	refErr  string
+	refFrom navLocation
+
+	// Navigation history for go-to-definition and reference jumps.
+	navBack    []navLocation
+	navForward []navLocation
+
 	// pendingReveal holds places to land (search hits, definitions,
 	// navigation steps) in files whose read is still on its way. It is the
 	// main thread's alone; the background reader never touches it.
@@ -365,6 +383,7 @@ func New(s settings.Settings, settingsDir string) *App {
 		loadingPaths:  map[string]bool{},
 		pinPending:    map[string]bool{},
 		pendingReveal: map[string][]revealRequest{},
+		lspMgr:        lsp.NewManager("", false, nil),
 		checkUpdates:  updater.CheckForUpdates,
 	}
 	a.normalizeShortcuts()
@@ -422,6 +441,7 @@ func SetThemeSource(id string) {
 // Call it on the main thread once the app is ready, before the window.
 func (a *App) Prepare() {
 	a.running = true
+	a.configureLSPManager()
 	if a.Settings.Theme == "system" {
 		a.Dark = mygo.Theme.IsDark()
 	}
@@ -1161,6 +1181,7 @@ func (a *App) setWorkspace(root string) {
 	}
 	a.errMsg = ""
 	a.root = root
+	a.configureLSPManager()
 	a.tree = files.New(root, a.Settings.ShowHidden)
 	a.treeSelected = -1
 	a.treeState = ui.OutlineState[string]{}
@@ -1178,6 +1199,7 @@ func (a *App) setWorkspace(root string) {
 // goes back to the files it shares.
 func (a *App) closeWorkspace() {
 	a.root = ""
+	a.configureLSPManager()
 	a.tree = nil
 	a.treeSelected = -1
 	a.treeState = ui.OutlineState[string]{}

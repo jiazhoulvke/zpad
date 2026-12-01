@@ -78,6 +78,9 @@ func (a *App) onWindowClose(e *mygo.CloseEvent) {
 
 // BeforeQuit asks to save before the application quits.
 func (a *App) BeforeQuit(e *mygo.QuitEvent) {
+	if a.lspMgr != nil {
+		a.lspMgr.CloseAll()
+	}
 	if e.SessionEnding {
 		if a.Settings.KeepUnsaved {
 			a.flushDrafts()
@@ -325,8 +328,10 @@ func (a *App) saveDocsForClose(docs []*Document, then func()) {
 		}
 		a.onUI(func() {
 			for _, r := range results {
+				oldPath := r.doc.Path
 				r.doc.Path = r.path
 				r.doc.ID = r.path
+				a.lspDocumentRenamed(oldPath, r.path, r.doc)
 				r.doc.Size = r.size
 				r.doc.setLanguage(r.path)
 				r.doc.Buffer.MarkSaved()

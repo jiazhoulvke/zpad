@@ -24,6 +24,7 @@ ZPad 是一个基于 [MyGo](https://mygo.run/) 原生 UI 的轻量级文本 / �
 | [12-snippets.md](./12-snippets.md) | 代码片段：分组、插入、管理、存储与上限 |
 | [13-text-compare.md](./13-text-compare.md) | 文本对比：入口、A/B 选择、快照、上限与 MyGo DiffView |
 | [14-keyboard-shortcuts.md](./14-keyboard-shortcuts.md) | 自定义快捷键：8 个动作、录制、校验、冲突与恢复默认 |
+| [15-lsp.md](./15-lsp.md) | LSP：配置、补全/悬浮/诊断/定义/引用、工作区搜索、导航返回 |
 
 ## 里程碑总览
 

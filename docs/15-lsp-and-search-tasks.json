@@ -27,32 +27,32 @@
     {
       "id": "M1",
       "title": "工作区搜索 + 统一跳转原语",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M2",
       "title": "LSP 客户端核心（纯逻辑包）",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3",
       "title": "编辑器接线与诊断/补全/悬浮/定义",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M4",
       "title": "引用 / Callers / 实现列表",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M5",
       "title": "导航历史（VS Code 默认键）",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M6",
       "title": "文档、发布与验收",
-      "status": "pending"
+      "status": "completed"
     }
   ],
   "tasks": [
@@ -583,7 +583,7 @@
         "退出无残留进程"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3-02",
@@ -604,7 +604,7 @@
         "结果在主线程回填"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3-03",
@@ -622,7 +622,7 @@
         "结果在主线程回填"
       ],
       "priority": "P1",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3-04",
@@ -644,7 +644,7 @@
         "跨文件未打开目标可跳转"
       ],
       "priority": "P0",
-      "status": "pending",
+      "status": "completed",
       "reviewNote": "N3 — 异步跳转污染历史"
     },
     {
@@ -665,7 +665,7 @@
         "版本位移正确"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3-06",
@@ -690,7 +690,7 @@
         "重新连接可用"
       ],
       "priority": "P1",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3-07",
@@ -710,7 +710,7 @@
         "另存为/重命名后服务端 URI 更新"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M3-08",
@@ -732,7 +732,7 @@
         "-race 无警告"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M4-01",
@@ -755,7 +755,7 @@
         "空结果与截断提示"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M4-02",
@@ -775,7 +775,7 @@
         "Shift+F12 打开浮层"
       ],
       "priority": "P1",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M4-03",
@@ -795,7 +795,7 @@
         "跳转与历史压栈正确"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M5-01",
@@ -814,7 +814,7 @@
         "back/forward 自身不压栈"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M5-02",
@@ -833,7 +833,7 @@
         "关闭文档容错"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M5-03",
@@ -855,7 +855,7 @@
         "可改键"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M5-04",
@@ -875,7 +875,7 @@
         "三焦点行为正确"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M6-01",
@@ -895,7 +895,7 @@
         "限制列明"
       ],
       "priority": "P1",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M6-02",
@@ -914,7 +914,7 @@
         "索引/文档/CHANGELOG 同步"
       ],
       "priority": "P1",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M6-03",
@@ -935,7 +935,7 @@
         "依赖树确认"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "id": "M6-04",
@@ -951,7 +951,7 @@
         "main 无直接提交"
       ],
       "priority": "P0",
-      "status": "pending"
+      "status": "completed"
     }
   ]
 }

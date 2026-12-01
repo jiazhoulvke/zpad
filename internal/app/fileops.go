@@ -114,11 +114,13 @@ func (a *App) finishRename(old, newPath string) {
 				continue
 			}
 			oldID := tab.doc.ID
+			oldPath := tab.doc.Path
 			tab.doc.Path = rebasePath(tab.doc.Path, old, newPath)
 			tab.doc.ID = tab.doc.Path
 			tab.doc.setLanguage(tab.doc.Path)
 			a.clearPreviewIfNotMarkdown(tab.doc)
 			a.draftMoved(tab.doc)
+			a.lspDocumentRenamed(oldPath, tab.doc.Path, tab.doc)
 			if a.revealDoc == oldID {
 				a.revealDoc = tab.doc.ID
 			}

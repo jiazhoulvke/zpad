@@ -76,6 +76,7 @@ func (a *App) settingsModal(c *ui.Context, t *ui.Theme) {
 					a.settingsAppearance(c, t)
 					a.settingsEditor(c, t)
 					a.settingsFiles(c, t)
+					a.settingsLSP(c, t)
 					a.settingsWorkspace(c, t)
 					a.settingsShortcuts(c, t)
 				})
@@ -652,4 +653,44 @@ func largeFileLabel(v int) string {
 	default:
 		return "20 MB"
 	}
+}
+
+// settingsLSP is the language-server card. The server is off by default and
+// starts only when a command is entered for a language, so no binary is
+// assumed to be installed.
+func (a *App) settingsLSP(c *ui.Context, t *ui.Theme) {
+	a.settingsSection(c, t, iconSearch, locales.LspSettings(), func() {
+		a.switchSettingAction(c, t, locales.LspEnabled(), "", &a.Settings.LSPEnabled,
+			false, false, a.lspSettingsChanged)
+		for _, lang := range []string{"go", "typescript", "javascript", "python", "rust"} {
+			lang := lang
+			a.settingRow(c, t, strings.ToUpper(lang), locales.LspCommand(), false, func() {
+				value := a.Settings.LSPServers[lang]
+				in := ui.TextInputBase(c, &value).Grow(1).Placeholder(locales.LspCommand())
+				if in.Changed() {
+					if a.Settings.LSPServers == nil {
+						a.Settings.LSPServers = map[string]string{}
+					}
+					if strings.TrimSpace(value) == "" {
+						delete(a.Settings.LSPServers, lang)
+					} else {
+						a.Settings.LSPServers[lang] = value
+					}
+					a.lspSettingsChanged()
+				}
+			})
+		}
+		if err := a.lspMgr.ErrorFor("go"); err != "" {
+			ui.Text(c, err).FontSize(11).TextColor(t.Text)
+		}
+		if ui.Button(c, locales.LspReconnect()).Clicked() {
+			a.lspMgr.Restart("go")
+		}
+	})
+}
+
+func (a *App) lspSettingsChanged() {
+	a.configureLSPManager()
+	a.saveSettings()
+	a.update()
 }

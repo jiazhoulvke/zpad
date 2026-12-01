@@ -115,7 +115,7 @@ func TestShortcutRowStartsRecording(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 760)
 	tt.Frame()
 
-	tt.Scroll(450, 400, 0, 1600)
+	tt.Scroll(450, 400, 0, 2000)
 	tt.Frame()
 	label := a.shortcutDisplay(shortcutMarkdownPreview)
 	if label == "" {
@@ -450,11 +450,11 @@ func TestVimFixedBrowserShortcutWorks(t *testing.T) {
 
 func TestShortcutIndexRebuilds(t *testing.T) {
 	a := New(settings.Default(), t.TempDir())
-	if got := len(a.activeShortcuts); got != 7 {
-		t.Fatalf("default active shortcuts = %d, want 7", got)
+	if got := len(a.activeShortcuts); got != 10 {
+		t.Fatalf("default active shortcuts = %d, want 10", got)
 	}
-	if got := len(a.activeAppShortcuts); got != 6 {
-		t.Fatalf("default app shortcuts = %d, want 6", got)
+	if got := len(a.activeAppShortcuts); got != 9 {
+		t.Fatalf("default app shortcuts = %d, want 9", got)
 	}
 	if _, ok := a.shortcutIndex[shortcutFormatJSON]; ok {
 		t.Fatal("format JSON has a key by default")
@@ -462,8 +462,8 @@ func TestShortcutIndexRebuilds(t *testing.T) {
 
 	a.Settings.Shortcuts = map[string]string{"formatJSON": "CmdOrCtrl+Alt+J"}
 	a.applyShortcuts()
-	if got := len(a.activeShortcuts); got != 8 {
-		t.Fatalf("active shortcuts after setting JSON = %d, want 8", got)
+	if got := len(a.activeShortcuts); got != 11 {
+		t.Fatalf("active shortcuts after setting JSON = %d, want 11", got)
 	}
 	entry, ok := a.shortcutIndex[shortcutFormatJSON]
 	if !ok || entry.spec != "CmdOrCtrl+Alt+J" {

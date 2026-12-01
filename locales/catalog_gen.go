@@ -3903,3 +3903,93 @@ func CompareFooter(limit string) string { return In(i18n.Locale()).CompareFooter
 func (msgs Messages) CompareFooter(limit string) string {
 	return Catalog.Format(msgs.locale, "compareFooter", map[string]any{"limit": limit})
 }
+
+// LspAdd says "Add Language"
+// in the language the app shows.
+func LspAdd() string { return In(i18n.Locale()).LspAdd() }
+
+// LspAdd says "Add Language"
+// in the language of msgs.
+func (msgs Messages) LspAdd() string {
+	return Catalog.Format(msgs.locale, "lspAdd", nil)
+}
+
+// LspEdit says "Edit"
+// in the language the app shows.
+func LspEdit() string { return In(i18n.Locale()).LspEdit() }
+
+// LspEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) LspEdit() string {
+	return Catalog.Format(msgs.locale, "lspEdit", nil)
+}
+
+// LspDelete says "Delete"
+// in the language the app shows.
+func LspDelete() string { return In(i18n.Locale()).LspDelete() }
+
+// LspDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) LspDelete() string {
+	return Catalog.Format(msgs.locale, "lspDelete", nil)
+}
+
+// LspLanguageLabel says "Language id (e.g. go, python, lua)"
+// in the language the app shows.
+func LspLanguageLabel() string { return In(i18n.Locale()).LspLanguageLabel() }
+
+// LspLanguageLabel says "Language id (e.g. go, python, lua)"
+// in the language of msgs.
+func (msgs Messages) LspLanguageLabel() string {
+	return Catalog.Format(msgs.locale, "lspLanguageLabel", nil)
+}
+
+// LspAddTitle says "Add Language Server"
+// in the language the app shows.
+func LspAddTitle() string { return In(i18n.Locale()).LspAddTitle() }
+
+// LspAddTitle says "Add Language Server"
+// in the language of msgs.
+func (msgs Messages) LspAddTitle() string {
+	return Catalog.Format(msgs.locale, "lspAddTitle", nil)
+}
+
+// LspEditTitle says "Edit Language Server"
+// in the language the app shows.
+func LspEditTitle() string { return In(i18n.Locale()).LspEditTitle() }
+
+// LspEditTitle says "Edit Language Server"
+// in the language of msgs.
+func (msgs Messages) LspEditTitle() string {
+	return Catalog.Format(msgs.locale, "lspEditTitle", nil)
+}
+
+// LspNoServers says "No language servers configured. Add one to get started."
+// in the language the app shows.
+func LspNoServers() string { return In(i18n.Locale()).LspNoServers() }
+
+// LspNoServers says "No language servers configured. Add one to get started."
+// in the language of msgs.
+func (msgs Messages) LspNoServers() string {
+	return Catalog.Format(msgs.locale, "lspNoServers", nil)
+}
+
+// LspDuplicate says "That language is already configured."
+// in the language the app shows.
+func LspDuplicate() string { return In(i18n.Locale()).LspDuplicate() }
+
+// LspDuplicate says "That language is already configured."
+// in the language of msgs.
+func (msgs Messages) LspDuplicate() string {
+	return Catalog.Format(msgs.locale, "lspDuplicate", nil)
+}
+
+// LspEmptyLanguage says "Enter a language id."
+// in the language the app shows.
+func LspEmptyLanguage() string { return In(i18n.Locale()).LspEmptyLanguage() }
+
+// LspEmptyLanguage says "Enter a language id."
+// in the language of msgs.
+func (msgs Messages) LspEmptyLanguage() string {
+	return Catalog.Format(msgs.locale, "lspEmptyLanguage", nil)
+}

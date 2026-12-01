@@ -53,7 +53,7 @@ func (a *App) lspFor(tab *Tab) (*lsp.Client, string, bool) {
 	if a.lspMgr == nil || !a.lspMgr.Enabled() {
 		return nil, "", false
 	}
-	lang := languageID(doc.Language.Name)
+	lang := a.languageID(doc.Language.Name)
 	if lang == "" {
 		return nil, "", false
 	}
@@ -64,20 +64,17 @@ func (a *App) lspFor(tab *Tab) (*lsp.Client, string, bool) {
 	return client, lang, true
 }
 
-// languageID maps the editor's language names to the ids a server config
-// uses. Only languages ZPad can highlight are offered.
-func languageID(name string) string {
-	switch strings.ToLower(name) {
-	case "go":
-		return "go"
-	case "typescript":
-		return "typescript"
-	case "javascript":
-		return "javascript"
-	case "python":
-		return "python"
-	case "rust":
-		return "rust"
+// languageID returns the LSP language id for a document's language, using
+// the editor's name in lower case as the LSP convention. A language is only
+// usable when the user configured a server for it, so the settings map is
+// the single source of truth and no list of languages is hard-coded.
+func (a *App) languageID(name string) string {
+	if name == "" || a.lspMgr == nil {
+		return ""
+	}
+	lang := strings.ToLower(name)
+	if _, configured := a.Settings.LSPServers[lang]; configured {
+		return lang
 	}
 	return ""
 }
@@ -286,7 +283,7 @@ func (a *App) syncLSPDocument(tab *Tab) {
 	if a.lspMgr == nil || !a.lspMgr.Enabled() || tab == nil || tab.doc == nil || tab.doc.Path == "" {
 		return
 	}
-	lang := languageID(docLanguageName(tab.doc))
+	lang := a.languageID(docLanguageName(tab.doc))
 	if lang == "" {
 		return
 	}
@@ -378,7 +375,7 @@ func (a *App) flushLSPDiagnostics(tab *Tab) {
 	if a.lspMgr == nil || !a.lspMgr.Enabled() || tab == nil || tab.doc == nil {
 		return
 	}
-	lang := languageID(docLanguageName(tab.doc))
+	lang := a.languageID(docLanguageName(tab.doc))
 	if lang == "" {
 		return
 	}
@@ -418,7 +415,7 @@ func (a *App) lspDocumentRenamed(oldPath, newPath string, doc *Document) {
 	if a.lspMgr == nil || !a.lspMgr.Enabled() || oldPath == newPath || doc == nil {
 		return
 	}
-	lang := languageID(docLanguageName(doc))
+	lang := a.languageID(docLanguageName(doc))
 	if lang == "" {
 		return
 	}

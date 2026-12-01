@@ -291,6 +291,15 @@ type App struct {
 	lspMgr *lsp.Manager
 
 	// The symbol reference panel, filled by a language server.
+	// The language-server add/edit dialog in settings. lspEditLang is the
+	// language being edited, or "" when adding a new one.
+	lspServerOpen bool
+	lspEditLang   string
+	lspLangValue  string
+	lspCmdValue   string
+	lspLangErr    string
+	lspLangFocus  bool
+
 	refOpen bool
 	refList ui.ListState // separate from the search panel; both use ui.List
 	refBusy bool

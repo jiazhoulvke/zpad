@@ -662,20 +662,32 @@ func (a *App) settingsLSP(c *ui.Context, t *ui.Theme) {
 	a.settingsSection(c, t, iconSearch, locales.LspSettings(), func() {
 		a.switchSettingAction(c, t, locales.LspEnabled(), "", &a.Settings.LSPEnabled,
 			false, false, a.lspSettingsChanged)
-		for _, lang := range []string{"go", "typescript", "javascript", "python", "rust"} {
+
+		// The map is the single source of truth: no built-in language list.
+		// Sort the keys so rows stay in a stable order across frames.
+		langs := make([]string, 0, len(a.Settings.LSPServers))
+		for lang := range a.Settings.LSPServers {
+			langs = append(langs, lang)
+		}
+		sort.Strings(langs)
+		if len(langs) == 0 {
+			ui.Text(c, locales.LspNoServers()).FontSize(12).TextColor(t.TextMuted)
+		}
+		for i, lang := range langs {
 			lang := lang
 			a.settingRow(c, t, strings.ToUpper(lang), locales.LspCommand(), false, func() {
 				value := a.Settings.LSPServers[lang]
 				in := ui.TextInputBase(c, &value).Grow(1).Placeholder(locales.LspCommand())
 				if in.Changed() {
-					if a.Settings.LSPServers == nil {
-						a.Settings.LSPServers = map[string]string{}
-					}
-					if strings.TrimSpace(value) == "" {
-						delete(a.Settings.LSPServers, lang)
-					} else {
-						a.Settings.LSPServers[lang] = value
-					}
+					a.Settings.LSPServers[lang] = value
+					a.lspSettingsChanged()
+				}
+				if ui.Button(c, locales.LspEdit()).Clicked() {
+					a.openLspServerDialog(lang)
+				}
+				if ui.Button(c, locales.LspDelete()).Clicked() {
+					delete(a.Settings.LSPServers, lang)
+					a.lspMgr.Restart(lang)
 					a.lspSettingsChanged()
 				}
 			})
@@ -685,8 +697,96 @@ func (a *App) settingsLSP(c *ui.Context, t *ui.Theme) {
 			if ui.Button(c, locales.LspReconnect()).Clicked() {
 				a.lspMgr.Restart(lang)
 			}
+			_ = i
+		}
+		if ui.Button(c, locales.LspAdd()).Cursor(ui.CursorPointer).Clicked() {
+			a.openLspServerDialog("")
 		}
 	})
+}
+
+// openLspServerDialog starts the add or edit dialog. An empty lang means add.
+func (a *App) openLspServerDialog(lang string) {
+	a.lspEditLang = lang
+	a.lspLangValue = lang
+	a.lspCmdValue = a.Settings.LSPServers[lang]
+	a.lspLangErr = ""
+	a.lspLangFocus = true
+	a.lspServerOpen = true
+	a.update()
+}
+
+// lspServerModal is the add/edit dialog for one language server.
+func (a *App) lspServerModal(c *ui.Context, t *ui.Theme) {
+	if !a.lspServerOpen {
+		return
+	}
+	title := locales.LspAddTitle()
+	if a.lspEditLang != "" {
+		title = locales.LspEditTitle()
+	}
+	ui.DialogBase(c, &a.lspServerOpen, func(backdrop, panel ui.Element) {
+		c.SetTheme(t)
+		backdrop.Background(ui.RGBA(0, 0, 0, 0.4))
+		panel.Width(420).Padding(20).Gap(12).
+			Background(t.Background).Border(1, t.Border).Radius(14).
+			Shadow(0, 16, 48, 0, ui.RGBA(0, 0, 0, 0.28))
+		panel.Children(func() {
+			ui.Text(c, title).FontSize(16).Bold()
+			langInput := ui.TextInput(c, &a.lspLangValue).FillWidth().Label(locales.LspLanguageLabel())
+			if a.lspLangFocus {
+				langInput.AutoFocus()
+				a.lspLangFocus = false
+			}
+			langInput.Disabled(a.lspEditLang != "")
+			ui.TextInput(c, &a.lspCmdValue).FillWidth().Label(locales.LspCommand())
+			if a.lspLangErr != "" {
+				ui.Text(c, a.lspLangErr).FontSize(11).TextColor(t.Danger).SingleLine()
+			}
+			submit := false
+			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Spacer(c)
+				if ui.Button(c, locales.Cancel()).Cursor(ui.CursorPointer).Clicked() {
+					a.lspServerOpen = false
+				}
+				if ui.PrimaryButton(c, locales.Save()).Cursor(ui.CursorPointer).Clicked() {
+					submit = true
+				}
+			})
+			if langInput.Submitted() {
+				submit = true
+			}
+			if submit {
+				a.applyLspServer()
+			}
+		})
+	})
+}
+
+// applyLspServer validates and commits the dialog, keeping the language id
+// unique and non-empty.
+func (a *App) applyLspServer() {
+	lang := strings.ToLower(strings.TrimSpace(a.lspLangValue))
+	if lang == "" {
+		a.lspLangErr = locales.LspEmptyLanguage()
+		a.update()
+		return
+	}
+	if a.lspEditLang == "" {
+		if _, exists := a.Settings.LSPServers[lang]; exists {
+			a.lspLangErr = locales.LspDuplicate()
+			a.update()
+			return
+		}
+	} else {
+		lang = a.lspEditLang
+	}
+	if a.Settings.LSPServers == nil {
+		a.Settings.LSPServers = map[string]string{}
+	}
+	a.Settings.LSPServers[lang] = strings.TrimSpace(a.lspCmdValue)
+	a.lspServerOpen = false
+	a.lspSettingsChanged()
 }
 
 func (a *App) lspSettingsChanged() {

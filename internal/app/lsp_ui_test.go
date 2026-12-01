@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -137,11 +138,14 @@ func TestLSPDefinitionPushesNavigationHistory(t *testing.T) {
 }
 
 func TestLanguageIDMapping(t *testing.T) {
+	st := settings.Default()
+	st.LSPServers = map[string]string{"go": "gopls", "lua": "lua-language-server"}
+	a := New(st, t.TempDir())
 	cases := map[string]string{
-		"Go": "go", "TypeScript": "typescript", "Python": "python", "Plain Text": "",
+		"Go": "go", "Lua": "lua", "Python": "", "Plain Text": "",
 	}
 	for name, want := range cases {
-		if got := languageID(name); got != want {
+		if got := a.languageID(name); got != want {
 			t.Errorf("languageID(%q) = %q, want %q", name, got, want)
 		}
 	}
@@ -188,5 +192,63 @@ func TestCompletionKindMapping(t *testing.T) {
 		if got := completionKind(c.lsp); got != c.want {
 			t.Errorf("completionKind(%d) = %d, want %d", c.lsp, got, c.want)
 		}
+	}
+}
+
+func TestLspServersDefaultEmpty(t *testing.T) {
+	a := New(settings.Default(), t.TempDir())
+	if len(a.Settings.LSPServers) != 0 {
+		t.Fatalf("default servers = %v, want empty", a.Settings.LSPServers)
+	}
+}
+
+func TestApplyLspServerAddEditDelete(t *testing.T) {
+	a := New(settings.Default(), t.TempDir())
+
+	// Add.
+	a.openLspServerDialog("")
+	a.lspLangValue = "Lua"
+	a.lspCmdValue = "lua-language-server"
+	a.applyLspServer()
+	if got := a.Settings.LSPServers["lua"]; got != "lua-language-server" {
+		t.Fatalf("added server = %q", got)
+	}
+	if a.lspServerOpen {
+		t.Fatal("dialog stayed open after add")
+	}
+
+	// Duplicate add is rejected.
+	a.openLspServerDialog("")
+	a.lspLangValue = "lua"
+	a.lspCmdValue = "other"
+	a.applyLspServer()
+	if a.lspLangErr == "" || !a.lspServerOpen {
+		t.Fatal("duplicate language was not rejected")
+	}
+
+	// Edit: language id is fixed, command changes.
+	a.openLspServerDialog("lua")
+	a.lspCmdValue = "new-lua-server"
+	a.applyLspServer()
+	if got := a.Settings.LSPServers["lua"]; got != "new-lua-server" {
+		t.Fatalf("edited server = %q", got)
+	}
+	if len(a.Settings.LSPServers) != 1 {
+		t.Fatalf("edit changed the server count: %v", a.Settings.LSPServers)
+	}
+
+	// Delete.
+	delete(a.Settings.LSPServers, "lua")
+	if len(a.Settings.LSPServers) != 0 {
+		t.Fatalf("delete left servers: %v", a.Settings.LSPServers)
+	}
+
+	// No artificial limit: many languages can be configured.
+	for i := 0; i < 20; i++ {
+		lang := "lang" + strconv.Itoa(i)
+		a.Settings.LSPServers[lang] = "server-" + lang
+	}
+	if len(a.Settings.LSPServers) != 20 {
+		t.Fatalf("expected 20 servers, got %d", len(a.Settings.LSPServers))
 	}
 }

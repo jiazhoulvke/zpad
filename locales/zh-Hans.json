@@ -472,5 +472,14 @@
         "example": "1 MB / 2 万行"
       }
     }
-  }
+  },
+  "lspAdd": "添加语言",
+  "lspEdit": "编辑",
+  "lspDelete": "删除",
+  "lspLanguageLabel": "语言 id（如 go、python、lua）",
+  "lspAddTitle": "添加语言服务器",
+  "lspEditTitle": "编辑语言服务器",
+  "lspNoServers": "尚未配置语言服务器。点击「添加语言」开始。",
+  "lspDuplicate": "该语言已配置。",
+  "lspEmptyLanguage": "请输入语言 id。"
 }

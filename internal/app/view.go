@@ -113,6 +113,7 @@ func (a *App) View(c *ui.Context) {
 				a.searchModal(c, t)
 				a.snippetsModal(c, t)
 				a.referencesModal(c, t)
+				a.lspServerModal(c, t)
 				a.snippetEditModal(c, t)
 				a.groupEditModal(c, t)
 				a.diffModal(c, t)

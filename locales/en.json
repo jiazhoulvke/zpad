@@ -703,5 +703,14 @@
         "example": "1 MB / 20,000 lines"
       }
     }
-  }
+  },
+  "lspAdd": "Add Language",
+  "lspEdit": "Edit",
+  "lspDelete": "Delete",
+  "lspLanguageLabel": "Language id (e.g. go, python, lua)",
+  "lspAddTitle": "Add Language Server",
+  "lspEditTitle": "Edit Language Server",
+  "lspNoServers": "No language servers configured. Add one to get started.",
+  "lspDuplicate": "That language is already configured.",
+  "lspEmptyLanguage": "Enter a language id."
 }

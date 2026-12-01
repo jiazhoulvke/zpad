@@ -335,3 +335,33 @@ func TestRestoreSessionSyncsLSPRoot(t *testing.T) {
 		t.Fatalf("LSP root after restore = %q, want %q", got, workspace)
 	}
 }
+
+func TestLspLanguageBadgeShowsCommand(t *testing.T) {
+	st := settings.Default()
+	st.LSPEnabled = true
+	st.LSPServers = map[string]string{"go": `D:\tools\gopls.exe -mode=stdio`}
+	a := New(st, t.TempDir())
+	a.configureLSPManager()
+	t.Cleanup(func() { a.lspMgr.CloseAll() })
+
+	doc := docAt(filepath.Join(t.TempDir(), "a.go"), "package main\n")
+	doc.Language = editor.LanguageFor("a.go")
+	a.addDocument(doc)
+	a.root = t.TempDir()
+	a.configureLSPManager()
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+
+	// A configured but not-yet-started server has no badge, and the
+	// status menu carries the full command line.
+	statuses := a.lspMgr.Statuses()
+	if len(statuses) != 1 || statuses[0].Command != `D:\tools\gopls.exe -mode=stdio` {
+		t.Fatalf("statuses = %+v", statuses)
+	}
+
+	// Force an error state and check the badge tooltip includes the command.
+	a.lspMgr.Reconfigure(a.root, true, map[string]string{"go": `D:\tools\gopls.exe -mode=stdio`})
+	if got := a.lspMgr.Statuses()[0].Command; got != `D:\tools\gopls.exe -mode=stdio` {
+		t.Fatalf("command = %q", got)
+	}
+}

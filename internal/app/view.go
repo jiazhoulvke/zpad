@@ -1598,6 +1598,7 @@ func (a *App) languageControl(c *ui.Context, t *ui.Theme, doc *Document) {
 	if doc.Path != "" {
 		ui.Text(c, languageLabel(doc)).FontSize(11).TextColor(t.TextMuted).
 			Tooltip(locales.LanguageFromExtension())
+		a.lspLanguageBadge(c, t, doc)
 		return
 	}
 	ui.PopoverMenuButton(c, languageLabel(doc), func(m *ui.Menu) {

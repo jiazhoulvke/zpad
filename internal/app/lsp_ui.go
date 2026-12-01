@@ -496,7 +496,7 @@ func (a *App) lspStatusButton(c *ui.Context, t *ui.Theme) {
 			} else if s.Error != "" {
 				state = locales.LspStatusError() + ": " + s.Error
 			}
-			item := m.Item(s.Language + " — " + state)
+			item := m.Item(s.Language + " — " + state + "\n" + s.Command)
 			item.Disabled(true)
 		}
 		m.Separator()
@@ -508,4 +508,30 @@ func (a *App) lspStatusButton(c *ui.Context, t *ui.Theme) {
 			}
 		}
 	}, menuButtonCursorOptions()).FontSize(11).Padding(0, 3).TextColor(color).Cursor(ui.CursorPointer)
+}
+
+// lspLanguageBadge puts a small mark after the status-bar language name
+// when a language server is configured for it: a green check while the
+// server is running, a red cross after a failed start. The tooltip shows
+// the full command line, and the error when there was one.
+func (a *App) lspLanguageBadge(c *ui.Context, t *ui.Theme, doc *Document) {
+	if a.lspMgr == nil || doc == nil || doc.Language == nil {
+		return
+	}
+	lang := strings.ToLower(doc.Language.Name)
+	for _, status := range a.lspMgr.Statuses() {
+		if status.Language != lang {
+			continue
+		}
+		tooltip := status.Command
+		if status.Error != "" {
+			tooltip += "\n" + status.Error
+		}
+		if status.Running {
+			ui.Icon(c, iconCheck).FontSize(11).TextColor(t.Success).Tooltip(tooltip)
+		} else if status.Error != "" {
+			ui.Icon(c, iconClose).FontSize(11).TextColor(t.Danger).Tooltip(tooltip)
+		}
+		return
+	}
 }

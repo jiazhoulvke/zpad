@@ -41,6 +41,14 @@ func (a *App) View(c *ui.Context) {
 	c.SetMenuPresentation(ui.PopoverMenus)
 	if a.shortcutsAllowed() {
 		a.handleAppShortcuts(c)
+		// The mouse's side buttons report as KeyBack / KeyForward. No
+		// editor command binds them, so using them for navigation cannot
+		// collide; skip repeats so holding one does not walk the history.
+		if c.Shortcut(0, ui.KeyBack) && !c.ShortcutRepeated() {
+			a.navigateBack()
+		} else if c.Shortcut(0, ui.KeyForward) && !c.ShortcutRepeated() {
+			a.navigateForward()
+		}
 		// Open in Browser keeps its fixed key; it is not in the settings'
 		// customizable actions.
 		if c.Shortcut(ui.Cmd|ui.Shift, ui.KeyB) && !c.ShortcutRepeated() {

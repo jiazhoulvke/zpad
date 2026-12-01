@@ -82,3 +82,42 @@ func TestPushNavClearsForward(t *testing.T) {
 		t.Fatalf("back stack = %d, want 1", len(a.navBack))
 	}
 }
+
+// The mouse's side buttons navigate history, just like Alt+Left/Right.
+func TestMouseSideButtonsNavigate(t *testing.T) {
+	dir := t.TempDir()
+	from := docAt(filepath.Join(dir, "from.go"), "one\ntwo\nthree\n")
+	to := docAt(filepath.Join(dir, "to.go"), "alpha\nbeta\ngamma\n")
+	a := New(settings.Default(), dir)
+	a.addDocument(from)
+	a.addDocument(to)
+	tt := ui.NewTester(a.View, 900, 700)
+	for range 2 {
+		tt.Frame()
+	}
+
+	tabFrom := a.tabForDocument(from)
+	p := tabFrom.doc.Buffer.Offset(editor.Pos{Line: 1, Col: 0})
+	tabFrom.state.Select(p, p)
+	tt.Frame()
+	a.pushNav(a.navLocation(tabFrom))
+
+	tabTo := a.tabForDocument(to)
+	q := tabTo.doc.Buffer.Offset(editor.Pos{Line: 2, Col: 0})
+	tabTo.state.Select(q, q)
+	tt.Frame()
+
+	// Side-button back.
+	tt.Key(0, ui.KeyBack)
+	tt.Frame()
+	if got := a.tabForDocument(from).state.CursorPos(); got.Line != 1 {
+		t.Fatalf("mouse back landed at line %d, want 1", got.Line)
+	}
+
+	// Side-button forward.
+	tt.Key(0, ui.KeyForward)
+	tt.Frame()
+	if got := a.tabForDocument(to).state.CursorPos(); got.Line != 2 {
+		t.Fatalf("mouse forward landed at line %d, want 2", got.Line)
+	}
+}

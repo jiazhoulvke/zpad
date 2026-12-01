@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"regexp/syntax"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 	"unsafe"
 
@@ -527,10 +529,48 @@ func equalFoldASCII(s, lower string) bool {
 	return true
 }
 
-// scanDocuments scans the snapshots in order, grouping the matches by
-// document: a header row, then its matches. It stops at the total cap or
-// when cancel closes, and reports whether it left matches out.
-func scanDocuments(inputs []searchInput, query string, opt searchOptions, cancel <-chan struct{}) (rows []searchRow, files int, err error, truncated bool) {
+// scanDocuments scans the inputs in order, grouping matches by document.
+// It uses one worker per input when there are several and no caller asks
+// for a fixed worker count; small or single-input scans stay on this
+// goroutine to avoid setup cost. Arguments and results are unchanged by
+// parallelism: rows, files and truncated match the serial algorithm.
+func scanDocuments(inputs []searchInput, query string, opt searchOptions, cancel <-chan struct{}) ([]searchRow, int, error, bool) {
+	return scanDocumentsWith(0, inputs, query, opt, cancel)
+}
+
+// inputResult is the raw matches of one input, kept with its position so
+// the caller can put results back in the original order.
+type inputResult struct {
+	index     int
+	matches   []textMatch
+	cancelled bool
+}
+
+// scanInput performs the matching half of the old loop: it has no knowledge
+// of the global total, which the aggregator applies in input order.
+func scanInput(cs *compiledSearch, in searchInput, limit int, cancel <-chan struct{}) inputResult {
+	res := inputResult{index: -1}
+	if cs.lineSafe && in.doc != nil {
+		var wasCancelled bool
+		var carry []byte
+		res.matches, wasCancelled, carry = cs.scanSnapshot(in.snap, limit, cancel, carry)
+		res.cancelled = wasCancelled
+		_ = carry
+		return res
+	}
+	var text string
+	if in.doc != nil {
+		text = in.snap.String()
+	} else {
+		text = in.text
+	}
+	res.matches, res.cancelled = cs.scanCancel(text, limit, cancel)
+	return res
+}
+
+// scanDocumentsWith runs the scan with at most workers goroutines; workers<=1
+// forces the serial path, which is also the reference for consistency tests.
+func scanDocumentsWith(workers int, inputs []searchInput, query string, opt searchOptions, cancel <-chan struct{}) (rows []searchRow, files int, err error, truncated bool) {
 	if len(inputs) == 0 || query == "" {
 		return nil, 0, nil, false
 	}
@@ -541,54 +581,93 @@ func scanDocuments(inputs []searchInput, query string, opt searchOptions, cancel
 	if compileErr != nil {
 		return nil, 0, compileErr, false
 	}
+
+	// Each input is capped per file; the global cap is applied while
+	// aggregating in input order below. The +1 lets us detect a per-file
+	// overflow exactly as the serial code did.
+	perFile := searchMaxPerFile + 1
+	results := make([]inputResult, len(inputs))
+	if workers == 0 {
+		workers = runtime.GOMAXPROCS(0)
+	}
+	if workers < 1 || workers > 8 {
+		workers = 8
+	}
+	if len(inputs) < 2 {
+		workers = 1
+	} else if workers > len(inputs) {
+		workers = len(inputs)
+	}
+
+	if workers == 1 {
+		for i, in := range inputs {
+			if cancelled(cancel) {
+				return rows, files, nil, truncated
+			}
+			res := scanInput(cs, in, perFile, cancel)
+			res.index = i
+			results[i] = res
+			if res.cancelled {
+				return rows, files, nil, truncated
+			}
+		}
+	} else {
+		jobs := make(chan int)
+		var wg sync.WaitGroup
+		for w := 0; w < workers; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := range jobs {
+					if cancelled(cancel) {
+						return
+					}
+					res := scanInput(cs, inputs[i], perFile, cancel)
+					res.index = i
+					results[i] = res
+				}
+			}()
+		}
+		for i := range inputs {
+			jobs <- i
+		}
+		close(jobs)
+		wg.Wait()
+	}
+
 	total := 0
-	var carry []byte
-	for i, in := range inputs {
+	for i, res := range results {
 		if cancelled(cancel) {
 			return rows, files, nil, truncated
 		}
-		if total >= searchMaxTotal {
-			truncated = true
-			break
+		if res.cancelled {
+			return rows, files, nil, truncated
 		}
-		remaining := min(searchMaxPerFile, searchMaxTotal-total)
-		var matches []textMatch
-		var hitOf func(textMatch) searchHit
-		if in.doc != nil {
-			if cs.lineSafe {
-				var wasCancelled bool
-				matches, wasCancelled, carry = cs.scanSnapshot(in.snap, remaining+1, cancel, carry)
-				if wasCancelled {
-					return rows, files, nil, truncated
-				}
-			} else {
-				var wasCancelled bool
-				matches, wasCancelled = cs.scanCancel(in.snap.String(), remaining+1, cancel)
-				if wasCancelled {
-					return rows, files, nil, truncated
-				}
-			}
-			hitOf = func(m textMatch) searchHit { return makeHit(in.doc, in.snap, m) }
-		} else {
-			var wasCancelled bool
-			matches, wasCancelled = cs.scanCancel(in.text, remaining+1, cancel)
-			if wasCancelled {
-				return rows, files, nil, truncated
-			}
-			hitOf = func(m textMatch) searchHit { return makeTextHit(in.path, in.text, m) }
-		}
-		if len(matches) == 0 {
+		if res.index < 0 {
 			continue
 		}
+		in := inputs[i]
+		matches := res.matches
+		remaining := min(searchMaxPerFile, searchMaxTotal-total)
 		if len(matches) > remaining {
 			matches = matches[:remaining]
 			truncated = true
 		}
+		if len(matches) == 0 {
+			continue
+		}
 		files++
 		rows = append(rows, searchRow{header: true, doc: in.doc, path: in.path, count: len(matches)})
-		for _, m := range matches {
-			hit := hitOf(m)
-			rows = append(rows, searchRow{hit: hit, path: hit.path})
+		if in.doc != nil {
+			for _, m := range matches {
+				hit := makeHit(in.doc, in.snap, m)
+				rows = append(rows, searchRow{hit: hit, path: hit.path})
+			}
+		} else {
+			for _, m := range matches {
+				hit := makeTextHit(in.path, in.text, m)
+				rows = append(rows, searchRow{hit: hit, path: hit.path})
+			}
 		}
 		total += len(matches)
 		if total >= searchMaxTotal && i < len(inputs)-1 {

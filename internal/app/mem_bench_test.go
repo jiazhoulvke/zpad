@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -762,6 +763,30 @@ func BenchmarkPseudoRegexFastPath(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			_ = cs.scan(text, 10)
+		}
+	})
+}
+
+// BenchmarkMemSearchManyFiles compares the parallel scan with the serial
+// reference on a workspace-sized set of small files.
+func BenchmarkMemSearchManyFiles(b *testing.B) {
+	var inputs []searchInput
+	for i := 0; i < 80; i++ {
+		path := fmt.Sprintf("/tmp/workspace/file-%02d.go", i)
+		text := strings.Repeat("2026/01/01 [INFO] routine log line\n", 20000) + "TARGETMARKER\n"
+		doc := docAt(path, text)
+		inputs = append(inputs, searchInput{doc: doc, snap: doc.Buffer.Snapshot(), path: path})
+	}
+	b.Run("serial", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_, _, _, _ = scanDocumentsWith(1, inputs, "targetmarker", searchOptions{}, make(chan struct{}))
+		}
+	})
+	b.Run("parallel", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_, _, _, _ = scanDocumentsWith(0, inputs, "targetmarker", searchOptions{}, make(chan struct{}))
 		}
 	})
 }

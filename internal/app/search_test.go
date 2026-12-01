@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -471,5 +472,65 @@ func TestPseudoRegexUnicodeFallback(t *testing.T) {
 	}
 	if got := cs.scan(text, 100); !reflect.DeepEqual(got, plain) {
 		t.Fatalf("pseudo-regex unicode = %v, plain = %v", got, plain)
+	}
+}
+
+// Parallel scanning must produce byte-identical results to the serial
+// reference: same rows, order, file count and truncation flag.
+func TestScanDocumentsParallelMatchesSerial(t *testing.T) {
+	var inputs []searchInput
+	for i := 0; i < 24; i++ {
+		text := strings.Repeat("needle on line\n", 3+i)
+		if i%5 == 0 {
+			text = "no match here\n" + text
+		}
+		path := fmt.Sprintf("/tmp/doc-%02d.txt", i)
+		doc := docAt(path, text)
+		inputs = append(inputs, searchInput{doc: doc, snap: doc.Buffer.Snapshot(), path: path})
+	}
+	queries := []struct {
+		q   string
+		opt searchOptions
+	}{
+		{"needle", searchOptions{}},
+		{"NEEDLE", searchOptions{}},
+		{"needle", searchOptions{caseSensitive: true}},
+		{"needle", searchOptions{wholeWord: true}},
+		{"needle.*", searchOptions{regex: true}},
+	}
+	for _, tc := range queries {
+		serialRows, serialFiles, serialErr, serialTrunc := scanDocumentsWith(1, inputs, tc.q, tc.opt, make(chan struct{}))
+		parallelRows, parallelFiles, parallelErr, parallelTrunc := scanDocumentsWith(4, inputs, tc.q, tc.opt, make(chan struct{}))
+		if serialErr != nil || parallelErr != nil {
+			t.Fatalf("errors: serial=%v parallel=%v", serialErr, parallelErr)
+		}
+		if serialFiles != parallelFiles || serialTrunc != parallelTrunc {
+			t.Fatalf("q=%q files %d/%d truncated %v/%v", tc.q,
+				serialFiles, parallelFiles, serialTrunc, parallelTrunc)
+		}
+		if len(serialRows) != len(parallelRows) {
+			t.Fatalf("q=%q rows %d vs %d", tc.q, len(serialRows), len(parallelRows))
+		}
+		for i := range serialRows {
+			if !reflect.DeepEqual(serialRows[i], parallelRows[i]) {
+				t.Fatalf("q=%q row %d: serial %+v, parallel %+v", tc.q, i, serialRows[i], parallelRows[i])
+			}
+		}
+	}
+}
+
+// A cancelled parallel scan returns promptly and leaves no rows.
+func TestScanDocumentsParallelStopsWhenCancelled(t *testing.T) {
+	var inputs []searchInput
+	for i := 0; i < 12; i++ {
+		path := fmt.Sprintf("/tmp/cancel-%02d.txt", i)
+		doc := docAt(path, strings.Repeat("needle\n", 200_000))
+		inputs = append(inputs, searchInput{doc: doc, snap: doc.Buffer.Snapshot(), path: path})
+	}
+	cancel := make(chan struct{})
+	close(cancel)
+	rows, _, _, _ := scanDocumentsWith(4, inputs, "needle", searchOptions{}, cancel)
+	if len(rows) != 0 {
+		t.Fatalf("rows %d after cancel", len(rows))
 	}
 }

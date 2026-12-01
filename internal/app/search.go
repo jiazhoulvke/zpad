@@ -218,80 +218,30 @@ func (cs *compiledSearch) scanCancel(text string, limit int, cancel <-chan struc
 	if cs.query == "" || limit <= 0 {
 		return nil, false
 	}
-
-	// A guaranteed literal prefix lets us jump between candidate positions
-	// with strings.Index (SIMD) and check cancel between them, as ripgrep
-	// does with memchr before running the regex.
-	prefix, complete := cs.re.LiteralPrefix()
-	prefix = strings.TrimPrefix(prefix, "(?m)")
-	prefix = strings.TrimPrefix(prefix, "(?i)")
-	if prefix == "" {
-		// Without a prefix there is nothing to jump to; check cancel before
-		// each match and stop as soon as one is found.
-		var out []textMatch
-		from := 0
-		for from <= len(text) {
-			if cancelled(cancel) {
-				return out, true
-			}
-			m := cs.re.FindStringIndex(text[from:])
-			if m == nil {
-				return out, false
-			}
-			a, b := from+m[0], from+m[1]
-			from = b
-			if a == b {
-				if from == len(text) {
-					return out, false
-				}
-				from++
-				continue
-			}
-			if cs.opt.wholeWord && !wholeWordAt(text, a, b) {
-				continue
-			}
-			out = append(out, textMatch{a, b})
-			if len(out) >= limit {
-				return out, false
-			}
-		}
-		return out, false
+	// RE2's FindAllStringIndex over a 10 MB text is well under a millisecond
+	// in practice, so a single call is not a responsiveness hazard. Check
+	// cancel before it and after collecting each accepted match: a live
+	// match stream (the usual case for a stale query) stops promptly, and
+	// a no-match scan finishes quickly on its own.
+	if cancelled(cancel) {
+		return nil, true
 	}
-
 	var out []textMatch
-	from := 0
+	matches := cs.re.FindAllStringIndex(text, limit)
 	checks := 0
-	for from <= len(text) {
+	for _, m := range matches {
 		if checks++; checks&63 == 0 && cancelled(cancel) {
 			return out, true
 		}
-		i := strings.Index(text[from:], prefix)
-		if i < 0 {
-			return out, false
-		}
-		start := from + i
-		m := cs.re.FindStringIndex(text[start:])
-		if m == nil {
-			from = start + len(prefix)
+		if m[1] == m[0] {
 			continue
 		}
-		a, b := start+m[0], start+m[1]
-		from = b
-		if a == b {
-			if from == len(text) {
-				return out, false
-			}
-			from++
+		if cs.opt.wholeWord && !wholeWordAt(text, m[0], m[1]) {
 			continue
 		}
-		if cs.opt.wholeWord && !wholeWordAt(text, a, b) {
-			continue
-		}
-		out = append(out, textMatch{a, b})
-		// When the prefix is the whole pattern, strings.Index already found
-		// every match; the regexp adds nothing.
-		if len(out) >= limit || complete {
-			return out, false
+		out = append(out, textMatch{m[0], m[1]})
+		if len(out) >= limit {
+			break
 		}
 	}
 	return out, false

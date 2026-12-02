@@ -13,6 +13,7 @@ import (
 // The shell menu carries an Icon value pointing at ZPad's own executable,
 // so Explorer draws the app icon beside the menu entry.
 func TestIconValue(t *testing.T) {
+	useTestRoots(t)
 	if err := Add(); err != nil {
 		t.Fatal(err)
 	}

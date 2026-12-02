@@ -28,9 +28,13 @@ func TestAddRemoveRoundTrip(t *testing.T) {
 		}
 		return
 	}
+	useTestRoots(t)
 	before, _, err := Installed()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if before {
+		t.Fatal("test roots should start empty")
 	}
 	if err := Add(); err != nil {
 		t.Fatalf("Add: %v", err)
@@ -41,10 +45,6 @@ func TestAddRemoveRoundTrip(t *testing.T) {
 	}
 	if !installed {
 		t.Fatal("menu not installed after Add")
-	}
-	if before {
-		// It was already installed; leave it as we found it.
-		return
 	}
 	if err := Remove(); err != nil {
 		t.Fatalf("Remove: %v", err)
@@ -60,6 +60,7 @@ func TestStaleInstallation(t *testing.T) {
 	if !Supported() {
 		return
 	}
+	useTestRoots(t)
 	// Point the command at a different path to simulate an old install.
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, folderKey+`\command`, registry.SET_VALUE)
 	if err != nil {

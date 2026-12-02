@@ -1,6 +1,6 @@
 ---
 title: "Privacy Policy"
-updated: "2026-11-25"
+updated: "2026-12-01"
 ---
 
 ## What this policy covers
@@ -9,7 +9,13 @@ This policy explains how the ZPad app and the website zpad.xphub.dev handle visi
 
 ## The app
 
-ZPad works on your files locally: nothing is uploaded, analyzed or synced, and there is no telemetry, crash reporting or usage tracking. The only network request is the update check against GitHub, which carries just the version number and platform. File names, paths and contents never leave your device.
+ZPad works on your files locally: nothing is uploaded, analyzed or synced. The app checks for updates (sending only the version number and platform) and sends anonymous usage statistics that can be turned off in Settings (see the next section). File names, paths and contents never leave your device.
+
+## Anonymous usage statistics in the app
+
+ZPad sends anonymous usage statistics by default to understand version and platform distribution. Each report contains only the product name, app version, operating system and version, architecture and a randomly generated installation ID (UUID v4, not derived from hardware). It contains no file names, paths, contents, account or hardware identifiers.
+
+Turn it off in Settings → Privacy → Anonymous Usage Stats, and no further reports are sent. The switch does not affect the editor or any other feature.
 
 ## Website access logs
 

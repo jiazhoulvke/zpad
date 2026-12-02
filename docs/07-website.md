@@ -171,11 +171,11 @@ GitHub API 匿名限额是每 IP 每小时 60 次，每次构建请求两次（l
   analyticsScript = '<script defer src="https://tj.rss.ink/custom.js" data-website-id="<id>"></script>'
 ```
 
-`head.html` 在 `analyticsScript` 非空时把它原样输出到 `<head>` 末尾，留空则页面没有任何统计脚本。FAQ 里「有统计或追踪吗」的回答要与此保持一致：应用零统计，官网只有页面浏览量的基础访问统计，不收集个人数据。
+`head.html` 在 `analyticsScript` 非空时把它原样输出到 `<head>` 末尾，留空则页面没有任何统计脚本。FAQ 里「有统计或追踪吗」的回答要与此保持一致：应用内有一个可关闭的匿名使用统计（版本、系统、架构、随机安装 ID，不含文件内容），官网只有页面浏览量的基础访问统计。
 
 ## 隐私政策
 
-`/privacy/` 与 `/en/privacy/` 由 `content/privacy.md|.en.md` + `layouts/_default/single.html` 生成，标题是「隐私政策 / Privacy Policy」（写「协议」会像要用户签署，而这页只是告知）。正文十段：本政策说明什么、应用、官网访问日志、访问统计、本地存储、第三方链接、数据共享与安全、未成年人、你的权利与联系方式、政策更新。统计段写明字段、无 cookie、不跨站追踪、保留口径（仅在汇总分析所需期间保留）；只要 `analyticsScript` 的行为或字段有变，这条页面和首页 FAQ 一起改，三处说法必须一致。页面不放弹窗，入口只在页脚右侧。
+`/privacy/` 与 `/en/privacy/` 由 `content/privacy.md|.en.md` + `layouts/_default/single.html` 生成，标题是「隐私政策 / Privacy Policy」（写「协议」会像要用户签署，而这页只是告知）。正文十一段：本政策说明什么、应用、应用内匿名使用统计、官网访问日志、访问统计、本地存储、第三方链接、数据共享与安全、未成年人、你的权利与联系方式、政策更新。统计段写明字段、无 cookie、不跨站追踪、保留口径（仅在汇总分析所需期间保留）；只要 `analyticsScript` 的行为或字段有变，这条页面和首页 FAQ 一起改，三处说法必须一致。应用统计段写明默认开启、字段和设置里的关闭入口。页面不放弹窗，入口只在页脚右侧。
 
 ## 本地开发
 
@@ -225,4 +225,5 @@ hugo --minify                      # production，会请求 GitHub 取最新 rel
 - 2026-11-25：页面定名「隐私政策 / Privacy Policy」，正文扩到十段（应用、访问日志、统计字段、本地存储、第三方、共享与安全、未成年人、权利与联系、更新）；页脚改成左版权 / 右隐私政策，移除许可、源码、构建来源三项；对比表「Markdown 预览」的 ZPad 一列从「内置，源码 + 预览可分屏」收成「内置」，中英同步。
 - 2026-11-25：隐私政策去掉标题下那句 lead（页面直接从标题进日期）；顶部「反馈」与「GitHub」两个外链加 `nofollow`。
 - 2026-11-26：新增 `/changelog/` 与 `/en/changelog/` 更新日志页（`content/changelog.md|.en.md` + `_default/changelog.html` + `.timeline` 样式），构建时由 `partials/releases.html` 取 `releases?per_page=30`，过滤 prerelease 后展示最近 10 条；新增 `data/releases.json` 快照，`release_test.go` 校验结构与两份快照第一条一致。导航加「常见问题」锚到 `#faq`、「更新日志」进新页面；首页移除「最近更新」区块和 `changelog_*` front matter。英文页正文沿用 GitHub 原文并标注发布说明为中文。首页 FAQ 新增「ZPad 可以替代 VS Code、Zed 编辑器吗」中英各一条；更新日志顶部 / 底部「全部版本」外链加 `target="_blank"` 与 `rel="nofollow noopener"`。
+- 2026-12-01：应用新增可关闭的匿名使用统计，隐私政策补「应用内匿名使用统计」一节，首页 FAQ 与中英文案同步；统计字段、IP 保留 30 天与「设置 → 隐私」关闭入口三处保持一致。
 - 说明：`analyticsScript` 留空即不加载任何统计脚本。

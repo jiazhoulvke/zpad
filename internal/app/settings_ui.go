@@ -16,6 +16,7 @@ import (
 func (a *App) openSettings() {
 	a.renameOpen = false
 	a.aboutOpen = false
+	a.imageOpen = false
 	a.endShortcutCapture()
 	a.shortcutWarn = ""
 	a.shortcutWarnID = ""
@@ -80,12 +81,22 @@ func (a *App) settingsModal(c *ui.Context, t *ui.Theme) {
 					a.settingsLSP(c, t)
 					a.settingsContextMenu(c, t)
 					a.settingsWorkspace(c, t)
+					a.settingsPrivacy(c, t)
 					a.settingsShortcuts(c, t)
 				})
 			})
 			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 				if ui.Button(c, locales.RestoreDefaults()).Cursor(ui.CursorPointer).Clicked() {
 					go a.confirmRestoreDefaults()
+				}
+				openConfig := ui.Button(c, locales.OpenConfigDir()).Cursor(ui.CursorPointer)
+				if a.SettingsDir == "" {
+					openConfig.Disabled(true).DimDisabled(true)
+				} else {
+					openConfig.Tooltip(a.SettingsDir)
+				}
+				if openConfig.Clicked() {
+					a.openConfigDir()
 				}
 				ui.Spacer(c)
 				if ui.Button(c, locales.Close()).Cursor(ui.CursorPointer).Clicked() {
@@ -391,6 +402,13 @@ func (a *App) settingsWorkspace(c *ui.Context, t *ui.Theme) {
 	})
 }
 
+func (a *App) settingsPrivacy(c *ui.Context, t *ui.Theme) {
+	a.settingsSection(c, t, iconInfo, locales.PrivacySection(), func() {
+		a.switchSettingAction(c, t, locales.UsageStats(), locales.UsageStatsDescription(),
+			&a.Settings.UsageStats, true, false, a.syncStats)
+	})
+}
+
 // selectSetting draws a drop-down whose options show the pointing hand,
 // which MyGo's Select does not style, and applies a new choice.
 func (a *App) selectSetting(c *ui.Context, t *ui.Theme, label, current string, options []string, apply func(string), parts ...func(string) (string, string)) {
@@ -515,6 +533,21 @@ func (a *App) setLanguage(tag string) {
 	a.update()
 }
 
+// openConfigFolder is mygo.Shell.OpenPath, a variable so tests can record the
+// directory without opening the file manager.
+var openConfigFolder = mygo.Shell.OpenPath
+
+// openConfigDir opens the folder that holds settings.json, the session, the
+// drafts and the log in the system file manager.
+func (a *App) openConfigDir() {
+	if a.SettingsDir == "" {
+		return
+	}
+	if err := openConfigFolder(a.SettingsDir); err != nil {
+		a.SetErrorToast(locales.OpenConfigDirFailed(), err.Error())
+	}
+}
+
 func (a *App) confirmRestoreDefaults() {
 	res, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent:             a.win,
@@ -535,7 +568,20 @@ func (a *App) restoreDefaults() {
 	a.endShortcutCapture()
 	a.shortcutWarn = ""
 	a.shortcutWarnID = ""
+	// The image settings say where pictures go and which account they go
+	// to: that is the user's setup rather than a preference, and a token is
+	// no fun to type again.
+	image := a.Settings
 	a.Settings = settings.Default()
+	a.Settings.ImagePaste = image.ImagePaste
+	a.Settings.ImageStore = image.ImageStore
+	a.Settings.ImageDirMode = image.ImageDirMode
+	a.Settings.ImageDir = image.ImageDir
+	a.Settings.ImageToken = image.ImageToken
+	a.Settings.ImageAlbumID = image.ImageAlbumID
+	a.Settings.ImageCompress = image.ImageCompress
+	a.Settings.ImageNoticeShown = image.ImageNoticeShown
+	a.syncStats()
 	a.keepUnsavedChanged()
 	a.fontSize = float64(a.Settings.FontSize)
 	a.lineHeight = float64(a.Settings.LineHeight)

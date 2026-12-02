@@ -1,8 +1,10 @@
 package app
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/helloxz/zpad/internal/settings"
@@ -20,6 +22,9 @@ func TestSettingsModalOpens(t *testing.T) {
 		locales.EditorSection(),
 		locales.FilesSection(),
 		locales.WorkspaceSection(),
+		locales.PrivacySection(),
+		locales.UsageStats(),
+		locales.UsageStatsDescription(),
 		locales.ShortcutsSection(),
 		locales.SoftWrap(),
 		locales.SoftWrapDescription(),
@@ -28,11 +33,46 @@ func TestSettingsModalOpens(t *testing.T) {
 		locales.VimMode(),
 		locales.VimModeDescription(),
 		locales.RestoreDefaults(),
+		locales.OpenConfigDir(),
 		locales.Done(),
 	} {
 		if !tt.HasText(want) {
 			t.Errorf("settings panel does not show %q; texts %q", want, tt.Texts())
 		}
+	}
+}
+
+// The footer's config folder button opens the directory that holds
+// settings.json, the drafts and the log.
+func TestOpenConfigDirOpensSettingsFolder(t *testing.T) {
+	dir := t.TempDir()
+	a := New(settings.Default(), dir)
+	a.showSettings = true
+	var opened []string
+	openConfigFolder = func(path string) error {
+		opened = append(opened, path)
+		return nil
+	}
+	t.Cleanup(func() { openConfigFolder = mygo.Shell.OpenPath })
+
+	tt := ui.NewTester(a.View, 900, 760)
+	if err := tt.Click(locales.OpenConfigDir()); err != nil {
+		t.Fatal(err)
+	}
+	if len(opened) != 1 || opened[0] != dir {
+		t.Fatalf("opened %q, want [%q]", opened, dir)
+	}
+}
+
+// A failed open says why rather than doing nothing.
+func TestOpenConfigDirReportsFailure(t *testing.T) {
+	a := New(settings.Default(), t.TempDir())
+	openConfigFolder = func(string) error { return errors.New("no file manager") }
+	t.Cleanup(func() { openConfigFolder = mygo.Shell.OpenPath })
+
+	a.openConfigDir()
+	if len(a.pendingToasts) != 1 || a.pendingToasts[0].Title != locales.OpenConfigDirFailed() {
+		t.Fatalf("toasts %+v, want one saying %q", a.pendingToasts, locales.OpenConfigDirFailed())
 	}
 }
 

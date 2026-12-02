@@ -106,6 +106,7 @@ func (a *App) menuItems() []*mygo.MenuItem {
 			{Label: locales.MoreThemesEllipsis(), Click: func(*mygo.MenuItem, *mygo.Window) { a.openSettings() }},
 		}},
 		mygo.Separator(),
+		{Label: locales.ImageSettingsEllipsis(), Click: func(*mygo.MenuItem, *mygo.Window) { a.openImageSettings() }},
 		{Label: locales.SettingsEllipsis(), Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) { a.openSettings() }},
 	}
 

@@ -404,7 +404,8 @@ func (a *App) MenuShortcut(it *ui.MenuItem, id shortcutAction) *ui.MenuItem {
 // recorded.
 func (a *App) shortcutsAllowed() bool {
 	return a.shortcutCapture == "" &&
-		!a.showSettings && !a.aboutOpen && !a.renameOpen && !a.createOpen && !a.diffOpen
+		!a.showSettings && !a.aboutOpen && !a.renameOpen && !a.createOpen && !a.diffOpen &&
+		!a.imageOpen
 }
 
 // handleAppShortcuts runs the window's actions whose keys were pressed. A
@@ -450,6 +451,9 @@ func (a *App) editorInput(tab *Tab, ev ui.InputEvent) bool {
 		}
 	}
 	if a.editorFontZoom(tab, ev) {
+		return true
+	}
+	if a.imageInput(tab, ev) {
 		return true
 	}
 	if a.Settings.VimMode && tab.vim != nil {

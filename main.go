@@ -46,6 +46,7 @@ func main() {
 
 	s, err := settings.Load(dir)
 	a := app.New(s, dir)
+	defer a.StopStats()
 	a.LogPath = logPath
 	a.SetAppIcon(appIconPNG)
 	app.SetVersion(mygo.App.Version())
@@ -108,6 +109,7 @@ func main() {
 		win := mygo.NewWindow(opts)
 		a.Attach(win)
 		a.OpenCommandLine(os.Args[1:])
+		a.StartStats()
 	})
 
 	defer app.CloseLogging()

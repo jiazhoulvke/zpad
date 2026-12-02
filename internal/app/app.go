@@ -18,9 +18,11 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/helloxz/zpad/internal/draft"
 	"github.com/helloxz/zpad/internal/files"
+	"github.com/helloxz/zpad/internal/imgurl"
 	"github.com/helloxz/zpad/internal/lsp"
 	"github.com/helloxz/zpad/internal/settings"
 	"github.com/helloxz/zpad/internal/snippets"
+	"github.com/helloxz/zpad/internal/stats"
 	"github.com/helloxz/zpad/internal/theme"
 	"github.com/helloxz/zpad/internal/vim"
 	"github.com/helloxz/zpad/locales"
@@ -144,6 +146,11 @@ type App struct {
 	// is not registered, as in the view tests.
 	checkUpdates func()
 
+	// usageStats reports anonymous installation statistics in the
+	// background. It is created after the window is ready and never touches
+	// the view; a failure only writes to the log.
+	usageStats *stats.Reporter
+
 	root           string
 	tree           *files.Tree
 	treeState      ui.OutlineState[string]
@@ -211,6 +218,24 @@ type App struct {
 	showSettings bool
 	aboutOpen    bool
 	aboutIcon    *ui.Bitmap
+
+	// The image paste dialog and its check of the ImgURL token: the
+	// albums read with it, and the reason the last check failed.
+	imageOpen        bool
+	imageVerifying   bool
+	imageVerifyErr   string
+	imageAlbums      []imgurl.Album
+	imageAlbumsToken string
+	// imagePastes are the pictures pasted whose link is not in the buffer
+	// yet; imageResults and imageAlbumResults carry finished saves,
+	// uploads and token checks back to the main thread, which drains them
+	// as the view builds. imageBusy counts the pictures on their way, for
+	// the status bar.
+	imagePastes       []*imagePaste
+	imageResults      chan imageResult
+	imageAlbumResults chan imageAlbumResult
+	imageBusy         int
+	imageHintShown    bool
 
 	// The shortcut being recorded in the settings, the field that reads
 	// its keys, and the message under its row: an invalid combination or a
@@ -385,26 +410,28 @@ func New(s settings.Settings, settingsDir string) *App {
 	s.Theme = theme.Normalize(s.Theme)
 	def := theme.Resolve(s.Theme, false)
 	a := &App{
-		Settings:      s,
-		SettingsDir:   settingsDir,
-		LogPath:       filepath.Join(settingsDir, LogName),
-		Dark:          def.Dark,
-		treeSelected:  -1,
-		left:          Pane{active: -1},
-		right:         Pane{active: -1},
-		splitWidth:    600,
-		splitHeight:   500,
-		snippetsGroup: -1,
-		snippetsSel:   -1,
-		fontSize:      float64(s.FontSize),
-		lineHeight:    float64(s.LineHeight),
-		loadingPaths:  map[string]bool{},
-		pinPending:    map[string]bool{},
-		pendingReveal: map[string][]revealRequest{},
-		lspMgr:        lsp.NewManager("", false, nil),
-		lspSyncedText: map[string]string{},
-		lspSyncGen:    map[string]uint64{},
-		checkUpdates:  updater.CheckForUpdates,
+		Settings:          s,
+		SettingsDir:       settingsDir,
+		LogPath:           filepath.Join(settingsDir, LogName),
+		Dark:              def.Dark,
+		treeSelected:      -1,
+		left:              Pane{active: -1},
+		right:             Pane{active: -1},
+		splitWidth:        600,
+		splitHeight:       500,
+		snippetsGroup:     -1,
+		snippetsSel:       -1,
+		fontSize:          float64(s.FontSize),
+		lineHeight:        float64(s.LineHeight),
+		loadingPaths:      map[string]bool{},
+		pinPending:        map[string]bool{},
+		pendingReveal:     map[string][]revealRequest{},
+		lspMgr:            lsp.NewManager("", false, nil),
+		lspSyncedText:     map[string]string{},
+		lspSyncGen:        map[string]uint64{},
+		imageResults:      make(chan imageResult, 16),
+		imageAlbumResults: make(chan imageAlbumResult, 4),
+		checkUpdates:      updater.CheckForUpdates,
 	}
 	a.normalizeShortcuts()
 	a.rebuildShortcutIndex()

@@ -29,6 +29,7 @@ const (
 // View builds the window: toolbar, sidebar and content, status bar.
 func (a *App) View(c *ui.Context) {
 	a.frame = c
+	a.drainImageResults()
 	// Edits keep a preview tab: it is no longer the next click's to replace.
 	a.pinModifiedTabs()
 	if !a.viewLogged {
@@ -113,10 +114,11 @@ func (a *App) View(c *ui.Context) {
 		}
 		a.statusBar(c, t)
 		a.settingsModal(c, t)
-		// Opened from inside Settings: draw after settingsModal so the
-		// dialog sits above the settings panel rather than behind it.
+		// Opened from inside Settings: draw after settingsModal so these
+		// dialogs sit above the settings panel rather than behind it.
 		a.lspServerModal(c, t)
-		if !a.showSettings {
+		a.imageModal(c, t)
+		if !a.showSettings && !a.imageOpen {
 			a.aboutModal(c, t)
 			if !a.aboutOpen {
 				a.renameModal(c, t)
@@ -631,6 +633,7 @@ func (a *App) treePanel(c *ui.Context, t *ui.Theme, tp treePane) {
 // left edge to the right, opens the file or the folder.
 func (a *App) treeRow(c *ui.Context, t *ui.Theme, tp treePane, path string) {
 	isDir := tp.tree.IsDir(path)
+	isImage := !isDir && isImagePath(path)
 	open := tp.state.Open.Has(path)
 	row := ui.Row(c).FillWidth().Padding(t.Space(1), t.Space(2)).Gap(t.Space(1)).
 		AlignItems(ui.Center).Cursor(ui.CursorPointer)
@@ -695,8 +698,14 @@ func (a *App) treeRow(c *ui.Context, t *ui.Theme, tp treePane, path string) {
 		// keeps a file's preview tab, and leaves a folder as the first
 		// click left it rather than toggling it back. A double click that
 		// arrives as one frame of input opens the file here, where the
-		// first click had no frame of its own.
-		if !isDir {
+		// first click had no frame of its own. A picture goes to the system
+		// viewer instead: the editor keeps no image preview.
+		switch {
+		case isImage:
+			a.selectTreePath(tp, path)
+			a.openWithSystemApp(path)
+			a.update()
+		case !isDir:
 			a.pinPath(path)
 			a.OpenPaths([]string{path})
 			a.update()
@@ -706,6 +715,11 @@ func (a *App) treeRow(c *ui.Context, t *ui.Theme, tp treePane, path string) {
 		// click and the choice is made here too.
 		a.selectTreePath(tp, path)
 		a.update()
+		if isImage {
+			// A single click only selects a picture: launching an
+			// application belongs to the double click.
+			return
+		}
 		switch {
 		case !isDir:
 			a.openPreview(path)
@@ -907,6 +921,7 @@ func (a *App) paneContent(c *ui.Context, t *ui.Theme, index int) {
 			}
 			a.syncLSPDocument(tab)
 			a.flushLSPDiagnostics(tab)
+			a.flushImagePastes(tab)
 			v := editor.View(c, tab.state).Grow(1).FillWidth()
 			if tab.pendingScroll != nil {
 				y := *tab.pendingScroll
@@ -1437,6 +1452,7 @@ func (a *App) statusBar(c *ui.Context, t *ui.Theme) {
 			a.languageControl(c, t, doc)
 			a.lspStatusButton(c, t)
 			a.previewButton(c, t, tab)
+			a.imageButton(c, t, tab)
 			a.browserButton(c, t, tab)
 			if doc.ReadOnly {
 				ui.Text(c, locales.ReadOnly()).FontSize(11).TextColor(t.Warning)

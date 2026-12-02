@@ -29,6 +29,26 @@ func TestKeepUnsavedDefaultsOn(t *testing.T) {
 	}
 }
 
+// Anonymous usage statistics are on by default; a settings file written
+// before the field existed must keep that value instead of reading the
+// bool's zero value.
+func TestUsageStatsDefaultsOn(t *testing.T) {
+	if !Default().UsageStats {
+		t.Fatal("usage statistics are off by default")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, fileName), []byte(`{"theme":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.UsageStats {
+		t.Fatal("an older settings file turned usage statistics off")
+	}
+}
+
 // Vim mode is experimental: a first launch and an upgrade leave it off.
 func TestVimModeDefaultsOff(t *testing.T) {
 	if Default().VimMode {
@@ -66,6 +86,7 @@ func TestRoundTrip(t *testing.T) {
 	want.RestoreSession = false
 	want.ConfirmClose = false
 	want.KeepUnsaved = true
+	want.UsageStats = false
 
 	if err := Save(dir, want); err != nil {
 		t.Fatal(err)
@@ -196,5 +217,73 @@ func TestSavePermissions(t *testing.T) {
 	}
 	if perm := info.Mode().Perm(); perm != 0o600 {
 		t.Fatalf("permissions %o, want 0600", perm)
+	}
+}
+
+// Pasting pictures is what a Markdown editor is expected to do, and it
+// keeps them on the machine: it is on by default, local, and in ZPad's own
+// folder.
+func TestImagePasteDefaults(t *testing.T) {
+	s := Default()
+	if !s.ImagePaste {
+		t.Fatal("pasting pictures is off by default")
+	}
+	if s.ImageStore != "local" {
+		t.Fatalf("store %q, want local", s.ImageStore)
+	}
+	if s.ImageDirMode != "app" {
+		t.Fatalf("folder mode %q, want app", s.ImageDirMode)
+	}
+	if s.ImageToken != "" || s.ImageAlbumID != 0 {
+		t.Fatalf("a first launch has image token %q and album %d", s.ImageToken, s.ImageAlbumID)
+	}
+	if s.ImageCompress {
+		t.Fatal("compression is on by default")
+	}
+}
+
+// An upgrade keeps pasting pictures on: a settings file written before the
+// field existed reads as the default, not as the bool's zero value.
+func TestOlderSettingsKeepImagePasteOn(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, fileName), []byte(`{"theme":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.ImagePaste {
+		t.Fatal("an older settings file turned pasting pictures off")
+	}
+}
+
+func TestImageSettingsNormalize(t *testing.T) {
+	s := Default()
+	s.ImageStore = "ftp"
+	s.ImageDirMode = "custom"
+	s.ImageDir = "   "
+	s.ImageToken = "  sk-test  "
+	s.ImageAlbumID = -3
+	s.normalize()
+	if s.ImageStore != "local" {
+		t.Fatalf("store %q, want local", s.ImageStore)
+	}
+	if s.ImageDirMode != "app" {
+		t.Fatalf("folder mode %q, want app without a custom folder", s.ImageDirMode)
+	}
+	if s.ImageToken != "sk-test" {
+		t.Fatalf("token %q, want the spaces trimmed", s.ImageToken)
+	}
+	if s.ImageAlbumID != 0 {
+		t.Fatalf("album %d, want the default", s.ImageAlbumID)
+	}
+
+	s = Default()
+	s.ImageDirMode = "custom"
+	s.ImageDir = "/tmp/pics"
+	s.normalize()
+	if s.ImageDirMode != "custom" {
+		t.Fatalf("folder mode %q, want custom kept with its folder", s.ImageDirMode)
 	}
 }

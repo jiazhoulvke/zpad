@@ -336,6 +336,16 @@ func (msgs Messages) OpenInBrowserFailed() string {
 	return Catalog.Format(msgs.locale, "openInBrowserFailed", nil)
 }
 
+// OpenWithSystemFailed says "Could not open with the default app"
+// in the language the app shows.
+func OpenWithSystemFailed() string { return In(i18n.Locale()).OpenWithSystemFailed() }
+
+// OpenWithSystemFailed says "Could not open with the default app"
+// in the language of msgs.
+func (msgs Messages) OpenWithSystemFailed() string {
+	return Catalog.Format(msgs.locale, "openWithSystemFailed", nil)
+}
+
 // PreviewMarkdown says "Preview Markdown"
 // in the language the app shows.
 func PreviewMarkdown() string { return In(i18n.Locale()).PreviewMarkdown() }
@@ -2178,6 +2188,36 @@ func (msgs Messages) KeepUnsavedDescription() string {
 	return Catalog.Format(msgs.locale, "keepUnsavedDescription", nil)
 }
 
+// PrivacySection says "Privacy"
+// in the language the app shows.
+func PrivacySection() string { return In(i18n.Locale()).PrivacySection() }
+
+// PrivacySection says "Privacy"
+// in the language of msgs.
+func (msgs Messages) PrivacySection() string {
+	return Catalog.Format(msgs.locale, "privacySection", nil)
+}
+
+// UsageStats says "Anonymous Usage Stats"
+// in the language the app shows.
+func UsageStats() string { return In(i18n.Locale()).UsageStats() }
+
+// UsageStats says "Anonymous Usage Stats"
+// in the language of msgs.
+func (msgs Messages) UsageStats() string {
+	return Catalog.Format(msgs.locale, "usageStats", nil)
+}
+
+// UsageStatsDescription says "Once enabled, ZPad reports the app version, operating system version and architecture, only to estimate installation …"
+// in the language the app shows.
+func UsageStatsDescription() string { return In(i18n.Locale()).UsageStatsDescription() }
+
+// UsageStatsDescription says "Once enabled, ZPad reports the app version, operating system version and architecture, only to estimate installation …"
+// in the language of msgs.
+func (msgs Messages) UsageStatsDescription() string {
+	return Catalog.Format(msgs.locale, "usageStatsDescription", nil)
+}
+
 // ShortcutsSection says "Keyboard Shortcuts"
 // in the language the app shows.
 func ShortcutsSection() string { return In(i18n.Locale()).ShortcutsSection() }
@@ -2386,6 +2426,26 @@ func SettingsReset() string { return In(i18n.Locale()).SettingsReset() }
 // in the language of msgs.
 func (msgs Messages) SettingsReset() string {
 	return Catalog.Format(msgs.locale, "settingsReset", nil)
+}
+
+// OpenConfigDir says "Open Config Folder"
+// in the language the app shows.
+func OpenConfigDir() string { return In(i18n.Locale()).OpenConfigDir() }
+
+// OpenConfigDir says "Open Config Folder"
+// in the language of msgs.
+func (msgs Messages) OpenConfigDir() string {
+	return Catalog.Format(msgs.locale, "openConfigDir", nil)
+}
+
+// OpenConfigDirFailed says "Could not open the config folder"
+// in the language the app shows.
+func OpenConfigDirFailed() string { return In(i18n.Locale()).OpenConfigDirFailed() }
+
+// OpenConfigDirFailed says "Could not open the config folder"
+// in the language of msgs.
+func (msgs Messages) OpenConfigDirFailed() string {
+	return Catalog.Format(msgs.locale, "openConfigDirFailed", nil)
 }
 
 // Explorer says "Explorer"
@@ -4182,4 +4242,514 @@ func ContextMenuStale() string { return In(i18n.Locale()).ContextMenuStale() }
 // in the language of msgs.
 func (msgs Messages) ContextMenuStale() string {
 	return Catalog.Format(msgs.locale, "contextMenuStale", nil)
+}
+
+// ImageSettings says "Images & Upload"
+// in the language the app shows.
+func ImageSettings() string { return In(i18n.Locale()).ImageSettings() }
+
+// ImageSettings says "Images & Upload"
+// in the language of msgs.
+func (msgs Messages) ImageSettings() string {
+	return Catalog.Format(msgs.locale, "imageSettings", nil)
+}
+
+// ImageSettingsEllipsis says "Images & Upload…"
+// in the language the app shows.
+func ImageSettingsEllipsis() string { return In(i18n.Locale()).ImageSettingsEllipsis() }
+
+// ImageSettingsEllipsis says "Images & Upload…"
+// in the language of msgs.
+func (msgs Messages) ImageSettingsEllipsis() string {
+	return Catalog.Format(msgs.locale, "imageSettingsEllipsis", nil)
+}
+
+// ImagePasteLabel says "Paste images"
+// in the language the app shows.
+func ImagePasteLabel() string { return In(i18n.Locale()).ImagePasteLabel() }
+
+// ImagePasteLabel says "Paste images"
+// in the language of msgs.
+func (msgs Messages) ImagePasteLabel() string {
+	return Catalog.Format(msgs.locale, "imagePasteLabel", nil)
+}
+
+// ImagePasteDescription says "Paste a screenshot or an image file into Markdown and insert a link. On by default, and pictures stay on this machine."
+// in the language the app shows.
+func ImagePasteDescription() string { return In(i18n.Locale()).ImagePasteDescription() }
+
+// ImagePasteDescription says "Paste a screenshot or an image file into Markdown and insert a link. On by default, and pictures stay on this machine."
+// in the language of msgs.
+func (msgs Messages) ImagePasteDescription() string {
+	return Catalog.Format(msgs.locale, "imagePasteDescription", nil)
+}
+
+// ImageStoreLabel says "Storage"
+// in the language the app shows.
+func ImageStoreLabel() string { return In(i18n.Locale()).ImageStoreLabel() }
+
+// ImageStoreLabel says "Storage"
+// in the language of msgs.
+func (msgs Messages) ImageStoreLabel() string {
+	return Catalog.Format(msgs.locale, "imageStoreLabel", nil)
+}
+
+// ImageStoreLocal says "Local file"
+// in the language the app shows.
+func ImageStoreLocal() string { return In(i18n.Locale()).ImageStoreLocal() }
+
+// ImageStoreLocal says "Local file"
+// in the language of msgs.
+func (msgs Messages) ImageStoreLocal() string {
+	return Catalog.Format(msgs.locale, "imageStoreLocal", nil)
+}
+
+// ImageStoreImgurl says "ImgURL"
+// in the language the app shows.
+func ImageStoreImgurl() string { return In(i18n.Locale()).ImageStoreImgurl() }
+
+// ImageStoreImgurl says "ImgURL"
+// in the language of msgs.
+func (msgs Messages) ImageStoreImgurl() string {
+	return Catalog.Format(msgs.locale, "imageStoreImgurl", nil)
+}
+
+// ImageDirLabel says "Folder"
+// in the language the app shows.
+func ImageDirLabel() string { return In(i18n.Locale()).ImageDirLabel() }
+
+// ImageDirLabel says "Folder"
+// in the language of msgs.
+func (msgs Messages) ImageDirLabel() string {
+	return Catalog.Format(msgs.locale, "imageDirLabel", nil)
+}
+
+// ImageDirApp says "ZPad images folder"
+// in the language the app shows.
+func ImageDirApp() string { return In(i18n.Locale()).ImageDirApp() }
+
+// ImageDirApp says "ZPad images folder"
+// in the language of msgs.
+func (msgs Messages) ImageDirApp() string {
+	return Catalog.Format(msgs.locale, "imageDirApp", nil)
+}
+
+// ImageDirDocument says "Folder beside the document"
+// in the language the app shows.
+func ImageDirDocument() string { return In(i18n.Locale()).ImageDirDocument() }
+
+// ImageDirDocument says "Folder beside the document"
+// in the language of msgs.
+func (msgs Messages) ImageDirDocument() string {
+	return Catalog.Format(msgs.locale, "imageDirDocument", nil)
+}
+
+// ImageDirCustom says "Custom folder…"
+// in the language the app shows.
+func ImageDirCustom() string { return In(i18n.Locale()).ImageDirCustom() }
+
+// ImageDirCustom says "Custom folder…"
+// in the language of msgs.
+func (msgs Messages) ImageDirCustom() string {
+	return Catalog.Format(msgs.locale, "imageDirCustom", nil)
+}
+
+// ImageDirFolderLabel says "Folder"
+// in the language the app shows.
+func ImageDirFolderLabel() string { return In(i18n.Locale()).ImageDirFolderLabel() }
+
+// ImageDirFolderLabel says "Folder"
+// in the language of msgs.
+func (msgs Messages) ImageDirFolderLabel() string {
+	return Catalog.Format(msgs.locale, "imageDirFolderLabel", nil)
+}
+
+// ImageDirNone says "No folder chosen yet"
+// in the language the app shows.
+func ImageDirNone() string { return In(i18n.Locale()).ImageDirNone() }
+
+// ImageDirNone says "No folder chosen yet"
+// in the language of msgs.
+func (msgs Messages) ImageDirNone() string {
+	return Catalog.Format(msgs.locale, "imageDirNone", nil)
+}
+
+// ImageDirChoose says "Choose…"
+// in the language the app shows.
+func ImageDirChoose() string { return In(i18n.Locale()).ImageDirChoose() }
+
+// ImageDirChoose says "Choose…"
+// in the language of msgs.
+func (msgs Messages) ImageDirChoose() string {
+	return Catalog.Format(msgs.locale, "imageDirChoose", nil)
+}
+
+// ImageDirChooseTitle says "Choose Image Folder"
+// in the language the app shows.
+func ImageDirChooseTitle() string { return In(i18n.Locale()).ImageDirChooseTitle() }
+
+// ImageDirChooseTitle says "Choose Image Folder"
+// in the language of msgs.
+func (msgs Messages) ImageDirChooseTitle() string {
+	return Catalog.Format(msgs.locale, "imageDirChooseTitle", nil)
+}
+
+// ImageDirAppDescription says "Pictures go to ZPad's own images folder, and the link is an absolute path."
+// in the language the app shows.
+func ImageDirAppDescription() string { return In(i18n.Locale()).ImageDirAppDescription() }
+
+// ImageDirAppDescription says "Pictures go to ZPad's own images folder, and the link is an absolute path."
+// in the language of msgs.
+func (msgs Messages) ImageDirAppDescription() string {
+	return Catalog.Format(msgs.locale, "imageDirAppDescription", nil)
+}
+
+// ImageDirDocumentDescription says "Pictures go to an images folder beside the document, and the link is relative. An unsaved document uses ZPad's folder."
+// in the language the app shows.
+func ImageDirDocumentDescription() string { return In(i18n.Locale()).ImageDirDocumentDescription() }
+
+// ImageDirDocumentDescription says "Pictures go to an images folder beside the document, and the link is relative. An unsaved document uses ZPad's folder."
+// in the language of msgs.
+func (msgs Messages) ImageDirDocumentDescription() string {
+	return Catalog.Format(msgs.locale, "imageDirDocumentDescription", nil)
+}
+
+// ImageDirCustomDescription says "Pictures go to the folder you choose, and the link is an absolute path."
+// in the language the app shows.
+func ImageDirCustomDescription() string { return In(i18n.Locale()).ImageDirCustomDescription() }
+
+// ImageDirCustomDescription says "Pictures go to the folder you choose, and the link is an absolute path."
+// in the language of msgs.
+func (msgs Messages) ImageDirCustomDescription() string {
+	return Catalog.Format(msgs.locale, "imageDirCustomDescription", nil)
+}
+
+// ImageOpenFolder says "Open Images Folder"
+// in the language the app shows.
+func ImageOpenFolder() string { return In(i18n.Locale()).ImageOpenFolder() }
+
+// ImageOpenFolder says "Open Images Folder"
+// in the language of msgs.
+func (msgs Messages) ImageOpenFolder() string {
+	return Catalog.Format(msgs.locale, "imageOpenFolder", nil)
+}
+
+// ImageOpenFolderFailed says "Could not open the images folder"
+// in the language the app shows.
+func ImageOpenFolderFailed() string { return In(i18n.Locale()).ImageOpenFolderFailed() }
+
+// ImageOpenFolderFailed says "Could not open the images folder"
+// in the language of msgs.
+func (msgs Messages) ImageOpenFolderFailed() string {
+	return Catalog.Format(msgs.locale, "imageOpenFolderFailed", nil)
+}
+
+// ImageLinkLabel says "Link inserted"
+// in the language the app shows.
+func ImageLinkLabel() string { return In(i18n.Locale()).ImageLinkLabel() }
+
+// ImageLinkLabel says "Link inserted"
+// in the language of msgs.
+func (msgs Messages) ImageLinkLabel() string {
+	return Catalog.Format(msgs.locale, "imageLinkLabel", nil)
+}
+
+// ImageTokenLabel says "Token"
+// in the language the app shows.
+func ImageTokenLabel() string { return In(i18n.Locale()).ImageTokenLabel() }
+
+// ImageTokenLabel says "Token"
+// in the language of msgs.
+func (msgs Messages) ImageTokenLabel() string {
+	return Catalog.Format(msgs.locale, "imageTokenLabel", nil)
+}
+
+// ImageTokenDescription says "Open API token from ImgURL, starting with sk-."
+// in the language the app shows.
+func ImageTokenDescription() string { return In(i18n.Locale()).ImageTokenDescription() }
+
+// ImageTokenDescription says "Open API token from ImgURL, starting with sk-."
+// in the language of msgs.
+func (msgs Messages) ImageTokenDescription() string {
+	return Catalog.Format(msgs.locale, "imageTokenDescription", nil)
+}
+
+// ImageTokenPlaceholder says "sk-…"
+// in the language the app shows.
+func ImageTokenPlaceholder() string { return In(i18n.Locale()).ImageTokenPlaceholder() }
+
+// ImageTokenPlaceholder says "sk-…"
+// in the language of msgs.
+func (msgs Messages) ImageTokenPlaceholder() string {
+	return Catalog.Format(msgs.locale, "imageTokenPlaceholder", nil)
+}
+
+// ImageVerify says "Verify"
+// in the language the app shows.
+func ImageVerify() string { return In(i18n.Locale()).ImageVerify() }
+
+// ImageVerify says "Verify"
+// in the language of msgs.
+func (msgs Messages) ImageVerify() string {
+	return Catalog.Format(msgs.locale, "imageVerify", nil)
+}
+
+// ImageVerifying says "Verifying…"
+// in the language the app shows.
+func ImageVerifying() string { return In(i18n.Locale()).ImageVerifying() }
+
+// ImageVerifying says "Verifying…"
+// in the language of msgs.
+func (msgs Messages) ImageVerifying() string {
+	return Catalog.Format(msgs.locale, "imageVerifying", nil)
+}
+
+// ImageVerifyOK says "Token works"
+// in the language the app shows.
+func ImageVerifyOK() string { return In(i18n.Locale()).ImageVerifyOK() }
+
+// ImageVerifyOK says "Token works"
+// in the language of msgs.
+func (msgs Messages) ImageVerifyOK() string {
+	return Catalog.Format(msgs.locale, "imageVerifyOK", nil)
+}
+
+// ImageAlbumLabel says "Album"
+// in the language the app shows.
+func ImageAlbumLabel() string { return In(i18n.Locale()).ImageAlbumLabel() }
+
+// ImageAlbumLabel says "Album"
+// in the language of msgs.
+func (msgs Messages) ImageAlbumLabel() string {
+	return Catalog.Format(msgs.locale, "imageAlbumLabel", nil)
+}
+
+// ImageAlbumDefault says "Default album"
+// in the language the app shows.
+func ImageAlbumDefault() string { return In(i18n.Locale()).ImageAlbumDefault() }
+
+// ImageAlbumDefault says "Default album"
+// in the language of msgs.
+func (msgs Messages) ImageAlbumDefault() string {
+	return Catalog.Format(msgs.locale, "imageAlbumDefault", nil)
+}
+
+// ImageUploading says "Uploading…"
+// in the language the app shows.
+func ImageUploading() string { return In(i18n.Locale()).ImageUploading() }
+
+// ImageUploading says "Uploading…"
+// in the language of msgs.
+func (msgs Messages) ImageUploading() string {
+	return Catalog.Format(msgs.locale, "imageUploading", nil)
+}
+
+// ImageUploadFailed says "Upload failed"
+// in the language the app shows.
+func ImageUploadFailed() string { return In(i18n.Locale()).ImageUploadFailed() }
+
+// ImageUploadFailed says "Upload failed"
+// in the language of msgs.
+func (msgs Messages) ImageUploadFailed() string {
+	return Catalog.Format(msgs.locale, "imageUploadFailed", nil)
+}
+
+// ImageSaveFailed says "Could not save the image"
+// in the language the app shows.
+func ImageSaveFailed() string { return In(i18n.Locale()).ImageSaveFailed() }
+
+// ImageSaveFailed says "Could not save the image"
+// in the language of msgs.
+func (msgs Messages) ImageSaveFailed() string {
+	return Catalog.Format(msgs.locale, "imageSaveFailed", nil)
+}
+
+// ImageTooLarge says "Image is over 10 MB"
+// in the language the app shows.
+func ImageTooLarge() string { return In(i18n.Locale()).ImageTooLarge() }
+
+// ImageTooLarge says "Image is over 10 MB"
+// in the language of msgs.
+func (msgs Messages) ImageTooLarge() string {
+	return Catalog.Format(msgs.locale, "imageTooLarge", nil)
+}
+
+// ImageUnsupported says "This image format is not supported"
+// in the language the app shows.
+func ImageUnsupported() string { return In(i18n.Locale()).ImageUnsupported() }
+
+// ImageUnsupported says "This image format is not supported"
+// in the language of msgs.
+func (msgs Messages) ImageUnsupported() string {
+	return Catalog.Format(msgs.locale, "imageUnsupported", nil)
+}
+
+// ImageOnlyOne says "Only the first image was added"
+// in the language the app shows.
+func ImageOnlyOne() string { return In(i18n.Locale()).ImageOnlyOne() }
+
+// ImageOnlyOne says "Only the first image was added"
+// in the language of msgs.
+func (msgs Messages) ImageOnlyOne() string {
+	return Catalog.Format(msgs.locale, "imageOnlyOne", nil)
+}
+
+// ImageNoToken says "Set an ImgURL token first"
+// in the language the app shows.
+func ImageNoToken() string { return In(i18n.Locale()).ImageNoToken() }
+
+// ImageNoToken says "Set an ImgURL token first"
+// in the language of msgs.
+func (msgs Messages) ImageNoToken() string {
+	return Catalog.Format(msgs.locale, "imageNoToken", nil)
+}
+
+// ImageDisabledHint says "Pasting images is off. Turn it on in Images & Upload."
+// in the language the app shows.
+func ImageDisabledHint() string { return In(i18n.Locale()).ImageDisabledHint() }
+
+// ImageDisabledHint says "Pasting images is off. Turn it on in Images & Upload."
+// in the language of msgs.
+func (msgs Messages) ImageDisabledHint() string {
+	return Catalog.Format(msgs.locale, "imageDisabledHint", nil)
+}
+
+// ImageSavedNotice says "Image saved to {dir}. Change the folder in Images & Upload."
+// in the language the app shows.
+func ImageSavedNotice(dir string) string { return In(i18n.Locale()).ImageSavedNotice(dir) }
+
+// ImageSavedNotice says "Image saved to {dir}. Change the folder in Images & Upload."
+// in the language of msgs.
+func (msgs Messages) ImageSavedNotice(dir string) string {
+	return Catalog.Format(msgs.locale, "imageSavedNotice", map[string]any{"dir": dir})
+}
+
+// ImageTokenInvalid says "The token is invalid or expired"
+// in the language the app shows.
+func ImageTokenInvalid() string { return In(i18n.Locale()).ImageTokenInvalid() }
+
+// ImageTokenInvalid says "The token is invalid or expired"
+// in the language of msgs.
+func (msgs Messages) ImageTokenInvalid() string {
+	return Catalog.Format(msgs.locale, "imageTokenInvalid", nil)
+}
+
+// ImageNoPlan says "The account has no active plan"
+// in the language the app shows.
+func ImageNoPlan() string { return In(i18n.Locale()).ImageNoPlan() }
+
+// ImageNoPlan says "The account has no active plan"
+// in the language of msgs.
+func (msgs Messages) ImageNoPlan() string {
+	return Catalog.Format(msgs.locale, "imageNoPlan", nil)
+}
+
+// ImageQuota says "Storage space or upload quota reached"
+// in the language the app shows.
+func ImageQuota() string { return In(i18n.Locale()).ImageQuota() }
+
+// ImageQuota says "Storage space or upload quota reached"
+// in the language of msgs.
+func (msgs Messages) ImageQuota() string {
+	return Catalog.Format(msgs.locale, "imageQuota", nil)
+}
+
+// ImageRate says "Too many uploads, try again later"
+// in the language the app shows.
+func ImageRate() string { return In(i18n.Locale()).ImageRate() }
+
+// ImageRate says "Too many uploads, try again later"
+// in the language of msgs.
+func (msgs Messages) ImageRate() string {
+	return Catalog.Format(msgs.locale, "imageRate", nil)
+}
+
+// ImageTimeout says "ImgURL did not answer in time"
+// in the language the app shows.
+func ImageTimeout() string { return In(i18n.Locale()).ImageTimeout() }
+
+// ImageTimeout says "ImgURL did not answer in time"
+// in the language of msgs.
+func (msgs Messages) ImageTimeout() string {
+	return Catalog.Format(msgs.locale, "imageTimeout", nil)
+}
+
+// ImagePermission says "No permission to write the images folder"
+// in the language the app shows.
+func ImagePermission() string { return In(i18n.Locale()).ImagePermission() }
+
+// ImagePermission says "No permission to write the images folder"
+// in the language of msgs.
+func (msgs Messages) ImagePermission() string {
+	return Catalog.Format(msgs.locale, "imagePermission", nil)
+}
+
+// ImageInvalidImage says "The image could not be read"
+// in the language the app shows.
+func ImageInvalidImage() string { return In(i18n.Locale()).ImageInvalidImage() }
+
+// ImageInvalidImage says "The image could not be read"
+// in the language of msgs.
+func (msgs Messages) ImageInvalidImage() string {
+	return Catalog.Format(msgs.locale, "imageInvalidImage", nil)
+}
+
+// ImageOverLimit says "The image is too large"
+// in the language the app shows.
+func ImageOverLimit() string { return In(i18n.Locale()).ImageOverLimit() }
+
+// ImageOverLimit says "The image is too large"
+// in the language of msgs.
+func (msgs Messages) ImageOverLimit() string {
+	return Catalog.Format(msgs.locale, "imageOverLimit", nil)
+}
+
+// ImageCompressLabel says "Compress images"
+// in the language the app shows.
+func ImageCompressLabel() string { return In(i18n.Locale()).ImageCompressLabel() }
+
+// ImageCompressLabel says "Compress images"
+// in the language of msgs.
+func (msgs Messages) ImageCompressLabel() string {
+	return Catalog.Format(msgs.locale, "imageCompressLabel", nil)
+}
+
+// ImageCompressDescription says "ImgURL compresses the picture before storing it: less space on the host, and a little less quality. The upload itself…"
+// in the language the app shows.
+func ImageCompressDescription() string { return In(i18n.Locale()).ImageCompressDescription() }
+
+// ImageCompressDescription says "ImgURL compresses the picture before storing it: less space on the host, and a little less quality. The upload itself…"
+// in the language of msgs.
+func (msgs Messages) ImageCompressDescription() string {
+	return Catalog.Format(msgs.locale, "imageCompressDescription", nil)
+}
+
+// ImageTokenHintBefore says "Get a token at "
+// in the language the app shows.
+func ImageTokenHintBefore() string { return In(i18n.Locale()).ImageTokenHintBefore() }
+
+// ImageTokenHintBefore says "Get a token at "
+// in the language of msgs.
+func (msgs Messages) ImageTokenHintBefore() string {
+	return Catalog.Format(msgs.locale, "imageTokenHintBefore", nil)
+}
+
+// ImageSiteLink says "ImgURL"
+// in the language the app shows.
+func ImageSiteLink() string { return In(i18n.Locale()).ImageSiteLink() }
+
+// ImageSiteLink says "ImgURL"
+// in the language of msgs.
+func (msgs Messages) ImageSiteLink() string {
+	return Catalog.Format(msgs.locale, "imageSiteLink", nil)
+}
+
+// ImageTokenHintAfter says " → Account → Open API"
+// in the language the app shows.
+func ImageTokenHintAfter() string { return In(i18n.Locale()).ImageTokenHintAfter() }
+
+// ImageTokenHintAfter says " → Account → Open API"
+// in the language of msgs.
+func (msgs Messages) ImageTokenHintAfter() string {
+	return Catalog.Format(msgs.locale, "imageTokenHintAfter", nil)
 }

@@ -33,7 +33,9 @@ func main() {
 	// Signed updates from the GitHub releases of helloxz/zpad: the window is
 	// drawn in native UI, so the app needs no webview to update itself. The
 	// icon comes from the binary, as the resources carry no icon.png.
-	mygo.Use(native.New(updater.Options{Icon: appIconPNG}))
+	// Automatic checks are off: this fork only checks when the user asks
+	// from the menu or the toolbar button.
+	mygo.Use(native.New(updater.Options{Icon: appIconPNG, DisableAutomaticChecks: true}))
 
 	dir, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {

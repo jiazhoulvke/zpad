@@ -15,11 +15,16 @@ import (
 // The menu appears both when right-clicking a folder and when right-clicking
 // the empty background of a folder. Both point to the current user's hive,
 // so no administrator rights are needed.
-const (
+//
+// These are variables, not constants, so tests can point them at throwaway
+// keys under HKCU. A test run must never add to or remove the user's real
+// Explorer menu.
+var (
 	folderKey     = `Software\Classes\Directory\shell\ZPad`
 	backgroundKey = `Software\Classes\Directory\Background\shell\ZPad`
-	menuLabel     = "Open in ZPad"
 )
+
+const menuLabel = "Open in ZPad"
 
 func supported() bool { return true }
 
